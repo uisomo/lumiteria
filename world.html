@@ -47,7 +47,7 @@
   /* HUD */
   #hud { position:fixed; inset:0; pointer-events:none; }
   #info { position:absolute; left:10px; top:10px; padding:6px 10px; background:var(--panel); border-radius:12px; border:2px solid #6a5f8f; width:170px; font-size:13px; pointer-events:auto; cursor:pointer; opacity:.92; }
-  #info.mini .bar, #info.mini #fr, #info.mini #evline, #info.mini #mapwrap { display:none; }
+  #info.mini .bar:not(.hpline), #info.mini #fr, #info.mini #evline, #info.mini #mapwrap { display:none; }
   #info .tgl { float:right; font-size:11px; opacity:.6; }
   #who { font-weight:bold; } #when { font-size:13px; opacity:.9; margin:2px 0 4px; }
   .bar { display:flex; align-items:center; gap:6px; margin-top:4px; font-size:12px; }
@@ -203,7 +203,7 @@
 <div id="hud" hidden>
   <div id="info">
     <span class="tgl" title="クリックで ちいさく／おおきく">▲</span><div id="who"></div><div id="when"></div>
-    <div class="bar"><span>❤️</span><div class="hpbar"><i id="hp"></i></div></div>
+    <div class="bar hpline"><span>❤️</span><div class="hpbar"><i id="hp"></i></div><small id="hpt"></small></div>
     <div class="bar"><span>🍙</span><div class="hpbar"><i id="hg"></i></div><small id="hgt"></small></div>
     <div class="bar"><span>😴</span><div class="hpbar"><i id="sl"></i></div><small id="slt"></small></div>
     <div id="fr"></div><div id="coinv"></div><div id="evline"></div>
@@ -1422,6 +1422,7 @@ function friendBrain(dP, base) {
   return [0,0,base];
 }
 function updateFriend(dt, sc, fx, fz, rx, rz) {
+  if (!S.friendOn) return;
   F.actCd = Math.max(0, F.actCd - dt);
   let mx = 0, mz = 0, speed = 4 + sc*2.2;
   const dP = Math.hypot(P.x-F.x, P.z-F.z);
@@ -1450,9 +1451,16 @@ function friendAct() {
   hitObj(ob, 1, true);
 }
 function friendJump() { if (F.onGround || F.swim) { F.vy = F.swim ? 5 : 8.5; F.onGround = false; } }
+function setFriendOn(on) {
+  S.friendOn = on; if (friend) friend.g.visible = on;
+  if (on) placeFriendNear();
+}
 function toggleFriend() {
-  if (isTouch && S.friendAuto) return toast("📱 タッチでは ともだちは じどうモードで いっしょに あそぶよ");
-  S.friendAuto = !S.friendAuto; F.task = null;
+  F.task = null;
+  // じどう → （PCは てうごき →） なし → じどう
+  if (!S.friendOn) { setFriendOn(true); S.friendAuto = true; }
+  else if (S.friendAuto && !isTouch) S.friendAuto = false;
+  else { setFriendOn(false); S.friendAuto = true; return toast(`🚶 ともだち なし：ひとりで ぼうけん！<br>もういちど <kbd>9</kbd> で ${esc(S.friendName)}を よべるよ`); }
   toast(S.friendAuto ? `🤝 ${esc(S.friendName)}：じどうモード<br>いっしょに たたかって ざいりょうを あつめてくれる！`
     : `🎮 ${esc(S.friendName)}：てうごきモード（2人で あそぶ）<br>やじるしキー：いどう・Enter：アクション・右Shift：ジャンプ`);
 }
@@ -1899,7 +1907,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyE") { if (!e.repeat) toggleDoor(); return; }
   if (n && !e.repeat) { if (!inside) NUMACT[n](); else if (n === 1) insideAct(); else if ([3,4,5].includes(n)) NUMACT[n](); }
   if (e.code === "Space" && (!inside || inside === HEAVEN)) jump();
-  if (!S.friendAuto && !inside) { if (e.code === "Enter") friendAct(); if (e.code === "ShiftRight") friendJump(); }
+  if (S.friendOn && !S.friendAuto && !inside) { if (e.code === "Enter") friendAct(); if (e.code === "ShiftRight") friendJump(); }
 });
 addEventListener("keyup", e => keys[e.code] = false);
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
@@ -2119,7 +2127,7 @@ function openBag() {
     <h3>💰 たからもの・🎟️ チケット ${S.tickets||0}まい</h3><div class="inv">${treas || '<p class="note">🧰 たからばこで でるよ</p>'}</div>
     ${others ? `<h3>📦 そのほか</h3><div class="inv">${others}</div>` : ""}
     <h3>🐾 なかまの どうぶつ（${S.pets.length}/${MAX_PETS}）</h3><div class="inv">${pets || '<p class="note">まだ いないよ。どうぶつに ちかづいて 7（🍓を あげる）で なかまに しよう</p>'}</div>
-    <h3>🤝 ともだち</h3><p>${esc(S.friendName)}：<b>${S.friendAuto ? "じどうモード（きょうりょくしてくれる）" : "てうごきモード（2人プレイ）"}</b> <button data-fr>きりかえ<kbd>9</kbd></button></p>
+    <h3>🤝 ともだち</h3><p>${esc(S.friendName)}：<b>${!S.friendOn ? "なし（ひとりで ぼうけん）" : S.friendAuto ? "じどうモード（きょうりょくしてくれる）" : "てうごきモード（2人プレイ）"}</b> <button data-fr>きりかえ<kbd>9</kbd></button></p>
     <p style="text-align:center;margin-top:14px"><button data-close>とじる<kbd>4</kbd></button></p>`, "bag");
   screen.querySelectorAll("[data-eat]").forEach(b => b.onclick = () => { eat(b.dataset.eat, true); openBag(); });
   screen.querySelectorAll("[data-place]").forEach(b => b.onclick = () => { if (inside) return toast("そとに でてから たててね"); closeMenu(); setBuild(b.dataset.place); toast(`${ITEMS[b.dataset.place][0]} まえに みどりの かげが でたら ${isTouch ? "✊" : "1 / クリック"} で たてる`); });
@@ -2186,14 +2194,16 @@ function renderInfo() {
   const sunH = -Math.cos(S.dayTime*6.283);
   $("#who").textContent = `${JOBS[S.job].icon} ${S.name}（${S.age}さい）`;
   $("#when").textContent = `${dateText()} ${sunH > 0 ? "☀️" : "🌙"} ${clockText()}`;
-  $("#hp").style.width = (S.hp / maxHP() * 100) + "%";
+  const hpR = S.hp / maxHP(), hpE = $("#hp"); hpE.style.width = (hpR * 100) + "%";
+  hpE.style.background = hpR < .3 ? "#ff3b3b" : "";
+  $("#hpt").textContent = `${Math.ceil(S.hp)} / ${maxHP()}`;
   const left = Math.max(0, STARVE_DAYS - S.hunger), hg = $("#hg");
   hg.style.width = (left / STARVE_DAYS * 100) + "%"; hg.style.background = left < 3 ? "#ff5050" : left < 5 ? "#ffb347" : "#7bd36b";
   $("#hgt").textContent = `あと${Math.ceil(left)}日`;
   const sl = Math.max(0, SLEEP_DAYS - S.sleep), sb = $("#sl"); sb.style.width = (sl / SLEEP_DAYS * 100) + "%"; sb.style.background = sl < 3 ? "#ff5050" : sl < 5 ? "#ffb347" : "";
   $("#slt").textContent = `あと${Math.ceil(sl)}日`;
   const E = curEvent(); $("#evline").textContent = `${E.icon} ${E.name}　🎟️${S.tickets||0}`;
-  $("#fr").textContent = `🤝 ${S.friendName}：${S.friendAuto ? "じどう" : "てうごき"}　🐾 なかま ${S.pets.length}`;
+  $("#fr").textContent = `${S.friendOn ? `🤝 ${S.friendName}：${S.friendAuto ? "じどう" : "てうごき"}` : "🚶 ひとり"}　🐾 なかま ${S.pets.length}`;
   $("#coinv").textContent = `🪙 ${meta.coins}　🌈Lv ${lvOf(lvData.xp).toLocaleString()}${meta.wlv ? `　🌍W${meta.wlv}` : ""}`;
 }
 
@@ -2774,7 +2784,7 @@ function update(dt) {
   if (S.sleep >= SLEEP_DAYS) return sleepDeath();
   updateDrops(dt); drawMap(); updateNeeds(dt);
   if (inside) return updateInside(dt);
-  const sc = ageScale(), manualF = !S.friendAuto;
+  const sc = ageScale(), manualF = S.friendOn && !S.friendAuto;
 
   // いどう（ともだちが てうごきの ときは やじるしキーは ともだち用）
   let ix = 0, iz = 0;
@@ -2849,7 +2859,7 @@ function update(dt) {
   updateAnimals(dt);
   updateParent(dt); updateVillagers(dt);
   // HP しぜんかいふく
-  P.hurtT -= dt; regenT += dt; if (regenT > 2) { regenT = 0; if (P.hurtT <= 0) S.hp = Math.min(maxHP(), S.hp + 1); }
+  P.hurtT -= dt;   // HPは じかんでは もどらない（たべる・ねる・おふろで かいふく）
 
   // たてるモード の かげ ／ ヒント
   if (buildMode) {
@@ -2900,7 +2910,7 @@ requestAnimationFrame(frame);
 // ====== はじめる ======
 function migrate() {
   S.inv = { ...DEF_INV, ...S.inv };
-  S.hunger ??= 0; S.hw ??= Math.floor(S.hunger); S.pets ??= []; S.friendName ??= "ともだち"; S.friendAuto ??= true;
+  S.hunger ??= 0; S.hw ??= Math.floor(S.hunger); S.pets ??= []; S.friendName ??= "ともだち"; S.friendAuto ??= true; S.friendOn ??= true;
   if (isTouch) S.friendAuto = true;
   if (!S.parent) { const f = S.builds.find(b => b.type === "fire"); S.parent = { stock:1, x:(f ? f.x : S.spawn.x) + 2.5, z:f ? f.z : S.spawn.z - 4 }; }
   S.st ??= {}; S.mDone ??= {};
@@ -2937,7 +2947,7 @@ function startGame() {
   hero = makeHuman(JOBS[S.job].color, S.job); scene.add(hero.g);
   P.x = S.p.x; P.z = S.p.z; P.y = Math.max(S.p.y, groundAt(P.x,P.z)); P.face = Math.PI; yaw = 0;
   friend = makeHuman(0x27ae60, "friend"); scene.add(friend.g);
-  const fl = labelSprite("🤝 " + S.friendName); fl.position.y = 2.35; friend.g.add(fl);
+  const fl = labelSprite("🤝 " + S.friendName); fl.position.y = 2.35; friend.g.add(fl); friend.g.visible = S.friendOn;
   placeFriendNear();
   mom = makeHuman(0xd96aa7, "parent"); scene.add(mom.g);
   const ml = labelSprite("👩 おかあさん", "#ffd6ec"); ml.position.y = 2.2; mom.g.add(ml);
@@ -2990,9 +3000,9 @@ function addSantaVillage() {
   }
   S.santaV = 1;
 }
-function createWorld(slot, name, friendName, job, home, enemiesOn) {
+function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true) {
   const seed = (Math.random()*1e9) | 0;
-  S = { v:2, slot, name, friendName, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:5, hp:0, hunger:0, hw:0, pets:[],
+  S = { v:2, slot, name, friendName, friendOn, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:5, hp:0, hunger:0, hw:0, pets:[],
         inv:{ ...DEF_INV, berry:3, gohan:1 }, tools:{}, removed:[], digs:{}, builds:[], st:{}, mDone:{}, villagers:[], sleep:0, sw:0, tickets:0, mClaims:0, drops:[] };
   if (job === "kikori") S.tools.axe = true;
   if (job === "koufu") S.tools.pick = true;
@@ -3009,7 +3019,7 @@ function createWorld(slot, name, friendName, job, home, enemiesOn) {
   addTown(sp, seed); S.townV = 2; S.inv.seed = 3; addSantaVillage();
   if (job === "santa") { S.inv.present = 5; S.pets.push({ kind:"deer" }); setTimeout(() => toast("🎅 サンタさんは そらで なんども ジャンプすると とべるよ！ 🎁を むらの ひとに わたそう"), 9000); }
   save(); startGame();
-  toast(`${esc(name)} は ${H.name} で うまれた 5さいの ${JOBS[job].name}！ ともだちの ${esc(friendName)} も いっしょ！`);
+  toast(`${esc(name)} は ${H.name} で うまれた 5さいの ${JOBS[job].name}！ ${friendOn ? `ともだちの ${esc(friendName)} も いっしょ！` : "ひとりで ぼうけんに しゅっぱつ！"}`);
   setTimeout(() => toast(isTouch ? "左がわを ドラッグで いどう・右がわを ドラッグで まわりを 見る" : "WASD で いどう・そうさは すうじキー 1〜9"), 1500);
   setTimeout(() => toast("👩 おかあさんが ごはんを つくってくれる。10日 たべないと たおれちゃうよ！"), 4000);
   setTimeout(() => toast("もちもので たてられる 家が かわるよ。6 で 家を たててみよう！"), 6500);
@@ -3135,7 +3145,7 @@ function showSlots() {
   let html = `<div class="card"><h2>🌍 せかいを えらぶ</h2><p class="sub">じぶんだけの せかいで くらそう！ せかいは ${SLOTS}つまで つくれるよ</p>`;
   for (let i=0; i<SLOTS; i++) {
     const d = store.get(slotKey(i));
-    html += d ? `<div class="slot"><div style="font-size:32px">${JOBS[d.job]?.icon || "🙂"}</div><div class="grow"><b>${esc(d.name)}${d.friendName ? ` ＆ ${esc(d.friendName)}` : ""}</b>
+    html += d ? `<div class="slot"><div style="font-size:32px">${JOBS[d.job]?.icon || "🙂"}</div><div class="grow"><b>${esc(d.name)}${d.friendName && d.friendOn !== false ? ` ＆ ${esc(d.friendName)}` : ""}</b>
         <small>${JOBS[d.job]?.name}・${HOMES[d.home]?.icon}${HOMES[d.home]?.name}・${d.age}さい・${d.day}にちめ・敵${d.enemies ? "あり" : "なし"}</small></div>
         <button data-play="${i}" class="big" style="font-size:15px;padding:8px 16px">あそぶ</button><button data-del="${i}" title="けす">🗑️</button></div>`
       : `<div class="slot empty"><div style="font-size:32px">✨</div><div class="grow"><b>からっぽ</b><small>せかい ${i+1}</small></div><button data-new="${i}">＋ あたらしい せかい</button></div>`;
@@ -3148,14 +3158,17 @@ function showSlots() {
   screen.querySelectorAll("[data-new]").forEach(b => b.onclick = () => showCreate(+b.dataset.new));
 }
 function showCreate(slot) {
-  const st = { job:"kikori", home:"mori", enemies:true };
+  const st = { job:"kikori", home:"mori", enemies:true, friend:true };
   const card = (group, k, o) => `<button class="opt${st[group] === k ? " sel" : ""}" data-g="${group}" data-k="${k}"><span class="ic">${o.icon}</span><b>${o.name}</b><small>${o.desc}</small></button>`;
   const render = () => {
     const name = screen.querySelector("#nm")?.value ?? "ぼうけんしゃ", fname = screen.querySelector("#fnm")?.value ?? "ともだち";
     screen.innerHTML = sparkles() + `<div class="card"><h2>✨ あたらしい せかい</h2>
       <h3>👤 なまえ</h3><input id="nm" type="text" maxlength="10" value="${esc(name)}">
-      <h3>🤝 ともだちの なまえ</h3><input id="fnm" type="text" maxlength="8" value="${esc(fname)}">
-      <p class="note">ともだちは いつも いっしょ。じどうモードなら たたかったり ざいりょうを あつめてくれる。てうごきモードなら 2人目が やじるしキーで うごかせる</p>
+      <h3>🤝 ともだち</h3><div class="opts">
+        <button class="opt${st.friend ? " sel" : ""}" data-fo="1"><span class="ic">🤝</span><b>いっしょ</b><small>たたかったり ざいりょうを あつめてくれる</small></button>
+        <button class="opt${!st.friend ? " sel" : ""}" data-fo="0"><span class="ic">🚶</span><b>なし</b><small>ひとりで ぼうけん。あとから <kbd>9</kbd> で よべる</small></button></div>
+      <div${st.friend ? "" : ' style="display:none"'}><h3>🤝 ともだちの なまえ</h3><input id="fnm" type="text" maxlength="8" value="${esc(fname)}"></div>
+      <p class="note"${st.friend ? "" : ' style="display:none"'}>ともだちは いつも いっしょ。じどうモードなら たたかったり ざいりょうを あつめてくれる。てうごきモードなら 2人目が やじるしキーで うごかせる</p>
       <h3>🧰 しょくぎょう</h3><div class="opts">${Object.entries(JOBS).map(([k,o]) => card("job",k,o)).join("")}</div>
       <h3>🏡 うまれた ばしょ（ここから はじまる）</h3><div class="opts">${Object.entries(HOMES).map(([k,o]) => card("home",k,o)).join("")}</div>
       <h3>👾 てき</h3><div class="opts">
@@ -3166,12 +3179,13 @@ function showCreate(slot) {
       + `<button class="backfix" id="backfix">← もどる</button>`;
     screen.querySelector("#backfix").onclick = showSlots;
     screen.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { st[b.dataset.g] = b.dataset.k; render(); });
+    screen.querySelectorAll("[data-fo]").forEach(b => b.onclick = () => { st.friend = b.dataset.fo === "1"; render(); });
     screen.querySelectorAll("[data-en]").forEach(b => b.onclick = () => { st.enemies = b.dataset.en === "1"; render(); });
     screen.querySelector("#cancel").onclick = showSlots;
     screen.querySelector("#go").onclick = () => {
       const n = screen.querySelector("#nm").value.trim() || "ぼうけんしゃ", fn = screen.querySelector("#fnm").value.trim() || "ともだち";
       screen.innerHTML = `<div class="card"><h2>せかいを つくっています…</h2></div>`;
-      setTimeout(() => createWorld(slot, n, fn, st.job, st.home, st.enemies), 50); };
+      setTimeout(() => createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend), 50); };
   };
   render();
 }
