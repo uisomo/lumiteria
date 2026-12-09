@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script src="lumi-backup.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ルミテリア（るみテリア）｜スマホで あそべる こどもの ぼうけんゲーム</title>
 <meta name="description" content="ルミテリア（るみテリア・Lumiteria）は スマホや パソコンの ブラウザで すぐ あそべる、こどもむけの 3D ぼうけんゲームです。まち・がっこう・おやしき・てんごく・じどうしゃ・しょうぼうしょ など たくさんの ばしょで あそべます。ダウンロード ふよう・むりょう。">
@@ -33,6 +34,11 @@
     background:linear-gradient(#ffe766,#ffb21f); border-radius:40px; box-shadow:0 6px 0 #b86d00, 0 10px 24px #0008; }
   ul { text-align:left; display:inline-block; line-height:1.9; margin:8px 0; padding-left:1.2em; }
   .small { font-size:13px; opacity:.7; margin-top:20px; }
+  .save { margin-top:22px; padding:14px; border-radius:18px; background:#ffffff14; }
+  .save h2 { font-size:18px; margin:0 0 10px; }
+  .save button, .save label { display:inline-block; margin:4px; padding:10px 16px; font-size:16px; font-weight:bold; border:0; border-radius:14px; cursor:pointer; color:#10204a; background:#bfe3ff; font-family:inherit; }
+  .save textarea { width:100%; height:70px; margin-top:8px; border-radius:10px; font-size:11px; display:none; }
+  .save .msg { min-height:1.4em; margin-top:6px; font-size:14px; }
 </style>
 </head>
 <body>
@@ -47,7 +53,47 @@
     <li>🚗 じどうしゃを かったり つくったりして のれる</li>
     <li>😇 てんごく と 👹 じごく・🌸 はる なつ あき ふゆ</li>
   </ul>
+  <section class="save">
+    <h2>💾 セーブを まもる</h2>
+    <button id="sv-dl">⬇️ ファイルに ほぞん</button>
+    <label>📂 ファイルから もどす<input id="sv-file" type="file" accept=".json,application/json" hidden></label><br>
+    <button id="sv-code">📋 セーブ コードを だす</button>
+    <button id="sv-paste">📝 コードで もどす</button>
+    <textarea id="sv-text" placeholder="ここに セーブ コードを はりつけてね"></textarea>
+    <div class="msg" id="sv-msg"></div>
+  </section>
   <p class="small">ダウンロード ふよう・むりょうで あそべます。<br><a href="survivor.html" style="color:#9fd3ff">ルミテリア サバイバー</a></p>
 </main>
+<script>
+(() => {
+  const isGame = k => /^(lumi|boken-)/.test(k);
+  const msg = t => document.getElementById("sv-msg").textContent = t;
+  const dump = () => { const o = {}; for (const k of Object.keys(localStorage)) if (isGame(k)) o[k] = localStorage.getItem(k); return { app:"lumiteria", at:Date.now(), data:o }; };
+  const load = txt => {
+    let j; try { j = JSON.parse(txt.trim()); } catch { try { j = JSON.parse(decodeURIComponent(escape(atob(txt.trim())))); } catch { return msg("❌ よめなかったよ"); } }
+    if (!j || j.app !== "lumiteria" || !j.data) return msg("❌ ルミテリアの セーブじゃ ないみたい");
+    if (!confirm("いまの セーブを けして、この セーブに もどすよ。いい？")) return;
+    for (const k of Object.keys(localStorage)) if (isGame(k)) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(j.data)) if (isGame(k)) localStorage.setItem(k, v);
+    msg("✅ もどしたよ！ " + Object.keys(j.data).length + "こ");
+  };
+  document.getElementById("sv-dl").onclick = () => {
+    const d = new Date(), b = new Blob([JSON.stringify(dump())], { type:"application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+    a.download = `lumiteria-save-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); msg("✅ ほぞん したよ");
+  };
+  document.getElementById("sv-file").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(load); e.target.value = ""; };
+  const ta = document.getElementById("sv-text");
+  document.getElementById("sv-code").onclick = () => {
+    ta.style.display = "block"; ta.value = btoa(unescape(encodeURIComponent(JSON.stringify(dump())))); ta.select();
+    navigator.clipboard?.writeText(ta.value).then(() => msg("✅ コードを コピーしたよ。メモに はっておいてね"), () => msg("コードを コピーして メモに はっておいてね"));
+  };
+  document.getElementById("sv-paste").onclick = () => {
+    if (ta.style.display !== "block" || !ta.value.trim()) { ta.style.display = "block"; ta.value = ""; ta.focus(); return msg("コードを はりつけて、もういちど おしてね"); }
+    load(ta.value);
+  };
+})();
+</script>
 </body>
 </html>

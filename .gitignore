@@ -1,2 +1,4 @@
 .claude/.cc-writes/
 .DS_Store
+saves/
+__pycache__/

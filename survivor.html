@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script src="lumi-backup.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ルミテリア サバイバー</title>
@@ -67,6 +68,22 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
 .lvbar{height:10px;border-radius:5px;background:#3b3358;overflow:hidden;margin-top:4px}.lvbar b{display:block;height:100%;background:linear-gradient(90deg,#5de0ff,#b07dff)}
 .home-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .home-grid .btn{margin:0;font-size:16px;padding:12px 8px}
+.home-grid .btn.evo{grid-column:1/3;background:linear-gradient(90deg,#7de3ff,#c99bff,#ffd34d);color:#1d1830;font-size:18px}
+.mpbox{cursor:pointer;margin:6px auto;max-width:340px;background:#2e2748;border:2px solid #5de0ff;border-radius:12px;padding:6px 10px;font-size:14px}
+.mpbar{height:10px;background:rgba(0,0,0,.4);border-radius:6px;overflow:hidden;margin-top:4px}.mpbar b{display:block;height:100%;background:linear-gradient(90deg,#5de0ff,#7dff9a)}
+/* 🧬 しんか */
+.evo{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px}
+.evo .hd{font-weight:bold;text-align:center;padding:4px;border-radius:10px;font-size:14px}
+.evo .hd.n{background:#2e4a6a}.evo .hd.s{background:linear-gradient(90deg,#6a3a9a,#a0306a);color:#ffe27a}
+.en{background:#2e2748;border:2px solid #4a4170;border-radius:12px;padding:5px 6px;font-size:12px;text-align:center;min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;color:#fff;font-family:inherit}
+.en b{font-size:13px}.en .c{color:#ffd34d;font-weight:bold}
+.en.done{border-color:#7dff9a;background:#244a3a}
+.en.nx{border-color:#ffd34d;box-shadow:0 0 10px rgba(255,211,77,.6);cursor:pointer}
+.en.lock{opacity:.45}
+.en.sp{background:linear-gradient(135deg,#4a2a6a,#2e2748);border-color:#c99bff}
+.en.sp.done{background:linear-gradient(135deg,#7a3a9a,#3a5a4a);border-color:#ffe27a;box-shadow:0 0 8px rgba(255,226,122,.5)}
+.en.sp.nx{border-color:#ff9ef0;box-shadow:0 0 14px rgba(255,158,240,.8)}
+.en.gap{background:none;border:none;border-left:3px dotted #4a4170;border-radius:0;margin-left:50%;min-height:52px}
 .btn.big{font-size:22px;width:100%;margin:6px 0}
 .modes{display:grid;gap:10px;margin:10px 0}
 .modes button{border:2px solid #ffd34d;background:#2e2748;color:#f4f1fb;border-radius:18px;padding:14px;font:inherit;cursor:pointer;text-align:left}
@@ -127,8 +144,10 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
   <div class="lvbox" id="t-lv"></div>
   <div class="lvbox" id="t-llv" style="cursor:default"></div>
   <div class="money"><span>🪙 <span id="t-coin">0</span></span><span>💰 小判 <span id="t-koban">0</span></span></div>
+  <div class="mpbox" id="t-mp"></div>
   <button class="btn big" id="b-start">▶ スタート</button>
   <div class="home-grid">
+    <button class="btn evo" id="b-evo">🧬 しんか（コインで じぶんを つよくする）</button>
     <button class="btn sub" id="b-equip">🎽 そうび</button>
     <button class="btn sub" id="b-chest">🧰 たからばこ</button>
     <button class="btn sub" id="b-ally">🤝 なかま</button>
@@ -172,7 +191,8 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
   <a class="btn sub" href="world.html">← ルミテリアに もどる</a>
 </div></div>
 
-<script>
+<script>function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const a=Math.abs(n);if(a<1000)return String(n);const k=n/1000;return (a<10000?(Math.round(k*10)/10):Math.round(k)).toLocaleString()+"K";}
+
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
@@ -190,7 +210,7 @@ function addXP(n) { const fresh = (() => { try { return JSON.parse(localStorage.
 function onLumiLevelUp(lv){
   const d=document.createElement('div');d.className='toast2 lvtoast';
   const rc=50+lv*10,rk=lv%10===0?3:0;try{saveCoins(rc);if(rk){SV.koban+=rk;saveSV()}}catch(e){}
-  d.innerHTML=`⭐ ルミテリア レベル ${lv.toLocaleString()} に アップ！<div style="font-size:15px;color:#ffe27a;margin-top:4px">🎁 ごほうび 🪙${rc.toLocaleString()}${rk?`　💰小判 ${rk}まい`:''}</div><div class="small" style="font-size:13px;color:#fff">🌈 ぜんぶの あそびで あがる レベルだよ（レベルは むせいげん！）</div>`;
+  d.innerHTML=`⭐ ルミテリア レベル ${lv.toLocaleString()} に アップ！<div style="font-size:15px;color:#ffe27a;margin-top:4px">🎁 ごほうび 🪙${yen(rc.toLocaleString())}${rk?`　💰小判 ${rk}まい`:''}</div><div class="small" style="font-size:13px;color:#fff">🌈 ぜんぶの あそびで あがる レベルだよ（レベルは むせいげん！）</div>`;
   document.body.appendChild(d);setTimeout(()=>d.remove(),3200);
   try{if(G&&st==='play'){for(let i=0;i<3;i++)FX.push({k:'ring',x:G.p.x,y:G.p.y,r:10,max:90+i*45,t:-i*.12,life:.5,c:['#ffe27a','#7de3ff','#ff9ec4'][i],follow:true});part(G.p.x,G.p.y,24,'#ffe27a',260,.8,5,0,true)}}catch(e){}
 }
@@ -342,8 +362,15 @@ const TY={
  zombie:{hp:12,spd:42,dmg:7,r:13,xp:1,col:'#8fbf6a',cd:.04},
  kage:{hp:16,spd:58,dmg:8,r:14,xp:2,col:'#8a5cd6',cd:.05},
  bat:{hp:7,spd:92,dmg:5,r:11,xp:1,col:'#4b3f8f',cd:.03},
- golem:{hp:70,spd:34,dmg:14,r:20,xp:5,col:'#a39a8f',cd:.12}
+ golem:{hp:70,spd:34,dmg:14,r:20,xp:5,col:'#a39a8f',cd:.12},
+ // ゾンビじゃない むし・むしみたいな いきもの
+ ladybug:{hp:10,spd:56,dmg:6,r:12,xp:1,col:'#e8433a',cd:.035},   // てんとうむし
+ spider:{hp:11,spd:74,dmg:7,r:13,xp:1,col:'#4a3a5a',cd:.04},     // くも（ジグザグ）
+ beetle:{hp:34,spd:36,dmg:10,r:17,xp:3,col:'#3f6fbf',cd:.08},    // カブトムシ（かたい）
+ moth:{hp:8,spd:84,dmg:5,r:12,xp:1,col:'#c9a2e8',cd:.03},        // ガ（ひらひら）
+ worm:{hp:22,spd:40,dmg:8,r:15,xp:2,col:'#ff9ec4',cd:.05}        // いもむしオバケ
 };
+const BUGS=['ladybug','spider','beetle','moth','worm'];
 const BOSSES=[
  {t:120,ty:'kage',name:'おおかげまる',r:44,hp:700,spd:55,dmg:16,col:'#7a3fc8'},
  {t:240,ty:'slime',name:'キングスライム',r:52,hp:1400,spd:48,dmg:18,col:'#4fd0a0'},
@@ -362,14 +389,40 @@ function loadSV(){let s=null;try{s=JSON.parse(localStorage.getItem(SKEY))}catch(
   s.eq=s.eq&&typeof s.eq==='object'?s.eq:{};s.eq.me=s.eq.me||{w:null,c:'normal'};
   s.allies=s.allies&&typeof s.allies==='object'?s.allies:{};if(!Array.isArray(s.party))s.party=[];
   s.story=s.story||{cleared:0,tut:false};s.form=s.form&&typeof s.form==='object'?s.form:{};s.iap=s.iap||{};s.mini=s.mini&&typeof s.mini==='object'?s.mini:{};s.mini.whack=s.mini.whack|0;s.mini.memo=s.mini.memo|0;s.mini.plays=s.mini.plays|0;
+  // 🧬 しんか：まえの プレイヤー レベルは ふつうの しんかに おきかえる（レベルは へらない）
+  if(!s.evo||typeof s.evo!=='object')s.evo={n:Math.max(0,(s.lv|0)-1),s:0};s.evo.n=s.evo.n|0;s.evo.s=s.evo.s|0;
+  s.lv=1+s.evo.n+s.evo.s;
+  // ⚡ MP
+  if(typeof s.mp!=='number'||!isFinite(s.mp))s.mp=50;s.mp=Math.max(0,Math.min(50,s.mp));s.mpT=+s.mpT||Date.now();
   return s}
 let SV=loadSV();
 function saveSV(){try{localStorage.setItem(SKEY,JSON.stringify(SV))}catch(e){}}
 /* ---------- プレイヤー レベル（プレイ中の レベルとは べつ） ---------- */
-const needXP=lv=>40+lv*30;
-function addPXP(n){n=Math.round(n);if(n<=0)return 0;SV.xp+=n;let up=0;while(SV.xp>=needXP(SV.lv)){SV.xp-=needXP(SV.lv);SV.lv++;up++}saveSV();return up}
-const LVWAYS=[['⚔️','てきを たおす','10ぴきで +1'],['⏱️','いきのこる','15びょうで +1'],['👑','ボスを たおす','1たいで +25'],['🏆','クリアする','クリアで +60・ストーリー はじめての クリアで +100'],
-  ['🧰','たからばこを あける','1かいで +10'],['📅','まいにち あそぶ','1にち 1かい +40'],['🤝','なかまを やとう・つよくする','やとう +20・つよくする +5']];
+function addPXP(n){return 0}   // プレイヤー レベルは 🧬 しんか で きまるように なった
+/* ---------- 🧬 しんか（ダダサバイバーみたいに コインで じぶんを つよくする。しんかの かず＝プレイヤー レベル） ---------- */
+const EVO_N=[ // ふつうの しんか（ひだり）
+ {k:'atk',v:3,ico:'⚔️',nm:'こうげき',u:'%'},{k:'hp',v:8,ico:'❤️',nm:'たいりょく',u:''},{k:'def',v:1,ico:'🛡️',nm:'まもり',u:'%'},
+ {k:'skill',v:2,ico:'⏩',nm:'スキルの はやさ',u:'%'},{k:'crit',v:1,ico:'💥',nm:'かいしん',u:'%'},{k:'luck',v:2,ico:'🍀',nm:'うん',u:'%'},
+ {k:'spd',v:1,ico:'👟',nm:'あしの はやさ',u:'%'},{k:'coin',v:3,ico:'🪙',nm:'コイン',u:'%'}];
+const EVO_S=[ // ひっす しんか（みぎ・つよいけど たかい）
+ {k:'atk',v:12,ico:'🔥',nm:'ちょう こうげき',u:'%'},{k:'hp',v:40,ico:'💖',nm:'ちょう たいりょく',u:''},{k:'scrit',v:4,ico:'🌈',nm:'ちょうかいしん',u:'%'},
+ {k:'skill',v:8,ico:'⚡',nm:'ちょう スキル',u:'%'},{k:'def',v:4,ico:'🏰',nm:'てっぺき',u:'%'},{k:'crit',v:4,ico:'🎯',nm:'かいしん マスター',u:'%'}];
+const EVO_STEP=5;   // ふつうの しんかが 5こ すすむと、となりの ひっす しんかが 1こ ひらく
+const evoN=i=>EVO_N[(i-1)%EVO_N.length],evoS=j=>EVO_S[(j-1)%EVO_S.length];
+const evoCostN=i=>Math.round(40+i*25+i*i*.8);
+const evoCostS=j=>Math.round(evoCostN(j*EVO_STEP)*3.5);
+const evoOpenS=()=>Math.floor(SV.evo.n/EVO_STEP);
+const pLv=()=>1+SV.evo.n+SV.evo.s;
+function evoStats(){const o={atk:0,hp:0,def:0,skill:0,crit:0,luck:0,spd:0,coin:0,scrit:0};
+  for(let i=1;i<=SV.evo.n;i++){const e=evoN(i);o[e.k]+=e.v}
+  for(let j=1;j<=SV.evo.s;j++){const e=evoS(j);o[e.k]+=e.v}
+  return o}
+/* ---------- ⚡ MP（1かいの プレイで 10 つかう。50まで しか ためられない／たべられない） ---------- */
+const MP_MAX=50,MP_COST=10,MP_SEC=120;   // 2ふんで 1 もどる
+function mpTick(){const now=Date.now();if(SV.mp>=MP_MAX){SV.mpT=now;return}
+  const n=Math.floor((now-SV.mpT)/(MP_SEC*1000));if(n>0){SV.mp=Math.min(MP_MAX,SV.mp+n);SV.mpT+=n*MP_SEC*1000;if(SV.mp>=MP_MAX)SV.mpT=now;saveSV()}}
+function mpNext(){if(SV.mp>=MP_MAX)return'';const l=Math.max(0,MP_SEC-Math.floor((Date.now()-SV.mpT)/1000));return Math.floor(l/60)+':'+String(l%60).padStart(2,'0')}
+const MP_FOOD=[{id:'onigiri',ico:'🍙',name:'おにぎり',mp:10,cost:120},{id:'bento',ico:'🍱',name:'おべんとう',mp:25,cost:280},{id:'cake',ico:'🍰',name:'ケーキ',mp:50,cost:520}];
 /* ---------- ランク・ぶき ---------- */
 const RANKS=['SSS','SS','S','A','B','C','D','E'];
 const RVAL={SSS:600,SS:300,S:150,A:80,B:40,C:20,D:10,E:5};
@@ -498,19 +551,19 @@ const TUTTXT={1:'👆 うごいてみよう！　PC：WASD・やじるしキー�
  3:'💎 ジェムを ひろって レベルアップ！ スキルを 1つ えらぼう',4:'💰 小判を ひろおう！ たからばこを あける おかねだよ',5:'👑 ボスの おおゾンビが きた！ ナイフは むいている ほうに とぶよ。ボスの ほうを むいて たおそう！'};
 const STORY=[
  {name:'チュートリアル',ico:'📘',tut:true},
- {name:'こわされた まちの ひろば',ico:'🏚️',time:180,mix:{zombie:3,slime:1},swarm:false,
+ {name:'こわされた まちの ひろば',ico:'🏚️',time:180,mix:{zombie:3,slime:1,ladybug:1},swarm:false,
   bosses:[{t:150,ty:'zombie',name:'おおゾンビ',r:40,hp:600,spd:44,dmg:14,col:'#5f8f4a'}],reward:{coin:150,koban:3},
   intro:[['mayor','ここが まちの ひろばじゃ。みんなが あつまる ふんすいも こわされてしもうた…'],['mayor','ゾンビたちが まだ うろうろしておる。3ぷん がんばって おいはらってくれ！'],['mayor','さいごに おおきな「おおゾンビ」が でてくるぞ。きをつけるのじゃ！']],
   outro:'ひろばに みんなが もどってこられる！ ありがとう！'},
- {name:'くらい もりの みち',ico:'🌲',time:300,mix:{zombie:3,kage:2,bat:1},swarm:true,
+ {name:'くらい もりの みち',ico:'🌲',time:300,mix:{zombie:2,kage:2,bat:1,spider:1.4,moth:1},swarm:true,
   bosses:[{t:140,ty:'kage',name:'おおかげまる',r:44,hp:900,spd:55,dmg:16,col:'#7a3fc8'},{t:270,ty:'zombie',name:'ゾンビナイト',r:46,hp:1500,spd:50,dmg:18,col:'#4f6f8f'}],reward:{coin:250,koban:4},
   intro:[['kid','もりの むこうに、ゾンビの すみかが あるって きいたよ。'],['mayor','もりは くらくて かげまるも でる。5ふん いきのびて、みちを ひらいてくれ！'],['mayor','よろいを きた「ゾンビナイト」にも ちゅういじゃ。なかまが いると こころづよいぞ。']],
   outro:'もりの みちが ひらけた！ これで となりまちとも いききが できる！'},
- {name:'こうもりの どうくつ',ico:'🦇',time:420,mix:{zombie:2,bat:3,golem:.4},swarm:true,
+ {name:'こうもりの どうくつ',ico:'🦇',time:420,mix:{zombie:2,bat:3,golem:.4,spider:1.2,worm:1},swarm:true,
   bosses:[{t:200,ty:'bat',name:'ジャイアントこうもり',r:40,hp:2000,spd:85,dmg:18,col:'#c04070'},{t:380,ty:'golem',name:'メガゴーレム',r:56,hp:3400,spd:42,dmg:22,col:'#c9a26a'}],reward:{coin:350,koban:5},
   intro:[['mayor','おしろへ いく ちかみちは、こうもりの どうくつじゃ。'],['kid','こうもりの むれが いっぱい くるから きをつけてね！'],['mayor','おくには メガゴーレムが まっておる。7ふん がんばるのじゃ！']],
   outro:'どうくつを ぬけた！ ついに ゾンビキングの おしろが みえたぞ！'},
- {name:'ゾンビキングの おしろ',ico:'🏰',time:600,mix:{zombie:3,kage:1,bat:1,golem:.5},swarm:true,
+ {name:'ゾンビキングの おしろ',ico:'🏰',time:600,mix:{zombie:2,kage:1,bat:1,golem:.5,beetle:1,spider:1,worm:.6},swarm:true,
   bosses:[{t:150,ty:'zombie',name:'ゾンビナイト',r:46,hp:1800,spd:50,dmg:18,col:'#4f6f8f'},{t:330,ty:'golem',name:'メガゴーレム',r:56,hp:3600,spd:42,dmg:22,col:'#c9a26a'},
    {t:520,ty:'zombie',name:'ゾンビキング',r:72,hp:9500,spd:38,dmg:28,col:'#6f9a5a',king:true}],reward:{coin:600,koban:8},
   intro:[['mayor','ここが ゾンビキングの おしろじゃ…！'],['mayor','「ひかりの すいしょう」を とりかえして、まちに へいわを とりもどしてくれ！'],['me','いくぞ！ さいごの たたかいだ！']],
@@ -540,7 +593,7 @@ function charStats(key){
   const f=formOf(eq.c),m=f===3?2.2:f===2?1.5:1,sc=v=>v>0?Math.round(v*m):(v||0);
   const s={hp:sc(c.hp)+(f===3?30:f===2?10:0),atk:sc(c.atk)+(f===3?10:0),def:sc(c.def),spd:sc(c.spd),luck:sc(c.luck),crit:0,skill:sc(c.skill),meat:c.meat||1,regen:(c.regen||0)*m,pick:sc(c.pick),coin:sc(c.coin)};
   if(w){s.atk+=w.atk;s.skill+=w.spd;s.crit+=w.crit;s.hp+=w.hp}
-  if(key==='me'){s.atk+=2*(SV.lv-1);s.hp+=3*(SV.lv-1)}
+  if(key==='me'){const v=evoStats();s.atk+=v.atk;s.hp+=v.hp;s.def+=v.def;s.skill+=v.skill;s.crit+=v.crit;s.luck+=v.luck;s.spd+=v.spd;s.coin+=v.coin;s.scrit=v.scrit}
   return s;
 }
 /* ---------- state ---------- */
@@ -553,8 +606,8 @@ function newG(mode,ch){
   const g={T:0,frame:0,kills:0,lv:1,xp:0,need:5,pending:0,coinsGot:0,bossBonus:0,clear:false,done:false,
     atk:(1+.1*(up.atk|0))*(1+cs.atk/100),pick:45+cs.pick,shake:0,red:0,banner:null,sp:1,bi:0,swarm:50,sk:{},starter:true,bossMsg:null,
     mode:mode||'normal',ch:ch|0,goal:600,bosses:BOSSES,mix:null,swarmOn:true,koban:0,kobanCap:5,kobanMax:8,bossKills:0,
-    crit:cs.crit/100,cdm:1+cs.skill/100,def:Math.min(.6,Math.max(-.3,cs.def/100)),luck:cs.luck/100,meat:cs.meat,regen:cs.regen,coinMul:1+cs.coin/100,
-    allies:[],tut:null,fl:0,lxp:0,lxT:0,lxAll:0,ev:null,evT:(mode==='tut'?1e9:55+Math.random()*20),maxN:0,f3:formOf(SV.eq.me.c)===3,
+    crit:Math.min(.75,.05+cs.crit/100),scrit:Math.min(.6,.2+(cs.scrit||0)/100),cdm:1+cs.skill/100,def:Math.min(.6,Math.max(-.3,cs.def/100)),luck:cs.luck/100,meat:cs.meat,regen:cs.regen,coinMul:1+cs.coin/100,
+    allies:[],tut:null,fl:0,lxp:0,lxT:0,lxAll:0,ev:null,evT:(mode==='tut'?1e9:55+Math.random()*20),maxN:0,f3:formOf(SV.eq.me.c)===3,fm:formOf(SV.eq.me.c),
     p:{x:0,y:0,hp:mh,mh,spd:150*(1+.05*(up.spd|0))*Math.max(.5,1+cs.spd/100),inv:0,fx:1,fy:0,vx:0,vy:0,moving:false,t:0,wp:0}};
   if(g.mode==='story'){const C=STORY[g.ch];g.goal=C.time;g.bosses=C.bosses;g.mix=C.mix;g.swarmOn=C.swarm;g.kobanCap=4;g.kobanMax=6}
   if(g.mode==='tut'){g.goal=1e9;g.bosses=[];g.mix={zombie:1};g.swarmOn=false;g.kobanCap=1;g.kobanMax=1;g.tut={step:1,dist:0,k0:0,t:0}}
@@ -590,7 +643,7 @@ function part(x,y,n,col,spd,life,size,grav,add){
   for(let i=0;i<n&&PT.length<500;i++){const a=Math.random()*6.283,s=rnd(.3,1)*spd;
     PT.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,life:life*rnd(.7,1.2),s:size*rnd(.7,1.2),c:col,g:grav||0,add:!!add})}
 }
-function text(x,y,s,c,sz){if(TX.length<60)TX.push({x,y,s,c:c||'#fff',sz:sz||15,t:0,life:.7})}
+function text(x,y,s,c,sz,sup){if(TX.length<60||sup){if(sup&&TX.length>=60)TX.shift();TX.push({x,y,s,c:c||'#fff',sz:sz||15,t:0,life:sup?1.15:.7,sup:!!sup})}}
 function shake(v){G.shake=Math.min(8,G.shake+v*.7)}
 function banner(s,col){G.banner={s,col:col||'#ffd34d',t:0}}
 /* ---------- enemy creation ---------- */
@@ -603,7 +656,7 @@ function mk(ty,x,y,o){
 }
 function ringPos(){const a=Math.random()*6.283,d=Math.hypot(VW,VH)+30+rnd(0,50);return[G.p.x+Math.cos(a)*d,G.p.y+Math.sin(a)*d]}
 function spawnRegular(){
-  const T=G.T,w=G.mix||{slime:1,zombie:T>10?.9:0,bat:T>25?.7:0,kage:T>45?1.1:0,golem:T>130?.3:0};
+  const T=G.T,w=G.mix||{slime:1,zombie:T>10?.9:0,ladybug:.6,moth:T>20?.5:0,bat:T>25?.7:0,spider:T>35?.7:0,kage:T>45?1.1:0,worm:T>70?.5:0,beetle:T>100?.45:0,golem:T>130?.3:0};
   let s=0;for(const k in w)s+=w[k];let r=Math.random()*s,ty='slime';
   for(const k in w){if((r-=w[k])<0){ty=k;break}}
   const[x,y]=ringPos();mk(ty,x,y);
@@ -617,16 +670,20 @@ function spawnBoss(b){
 /* ---------- damage ---------- */
 function hurt(e,d,kb,fx,fy,col,quiet){
   if(e.dead)return;
-  const cr=G.crit>0&&Math.random()<G.crit;
-  d=Math.max(1,Math.round(d*G.atk*(cr?2:1)));
+  // かいしん（2ばい）と ちょうかいしん（かいしんの 3ばい＝6ばい！）
+  const cr=Math.random()<G.crit,scr=cr&&Math.random()<G.scrit;
+  d=Math.max(1,Math.round(d*G.atk*(scr?6:cr?2:1)));
   e.hp-=d;e.flash=.09;e.stg=Math.max(e.stg,e.boss?.05:.14);e.sq=.14;
   if(kb){e.kx+=fx*kb*e.kbr;e.ky+=fy*kb*e.kbr}
   part(e.x,e.y,cr?10:3,cr?'#ffe14a':'#ffffff',cr?260:130,.28,3,0,true);
   if(col&&col!=='#fff'&&col!=='#ffffff')part(e.x,e.y,cr?6:2,col,cr?240:160,.32,3.5,0,true);
-  if(FX.length<120&&(cr||!quiet||Math.random()<.35))FX.push({k:'hit',x:e.x,y:e.y,a:rnd(0,6.28),r:e.r+(cr?22:10),t:0,life:cr?.22:.15,c:cr?'#ffe14a':(col||'#ffffff')});
+  if(FX.length<120&&(cr||!quiet||Math.random()<.35))FX.push({k:'hit',x:e.x,y:e.y,a:rnd(0,6.28),r:e.r+(scr?40:cr?22:10)+(G.fm>=2?6:0),t:0,life:scr?.35:cr?.22:.15,c:scr?'#ff4fd8':cr?'#ffe14a':G.fm===2?'#d6a8ff':G.fm===3?'#fff1a8':(col||'#ffffff')});
   if(G.f3&&PT.length<440&&Math.random()<.5)part(e.x,e.y,2,'#ffd34d',200,.35,3,0,true);
   if(cr||d>=60){glowRing(e.x,e.y,e.r*1.7+10,cr?'#ffe14a':'#ffffff',.22);shake(cr?1.2:.8)}
-  if(cr)text(e.x+rnd(-8,8),e.y-e.r-6,d+'!','#ffe14a',22);
+  if(G.fm>=2&&PT.length<440&&Math.random()<.6)part(e.x,e.y,G.fm===3?2:3,G.fm===3?'#fff1a8':'#d6a8ff',230,.3,3.5,0,true);   // だい2けいたいの わざは むらさきの ひかり
+  if(scr){text(e.x,e.y-e.r-14,'ちょうかいしん！ '+d,'#ff4fd8',30,1);glowRing(e.x,e.y,e.r*3+40,'#ff4fd8',.4);glowRing(e.x,e.y,e.r*2+20,'#7de3ff',.3);
+    part(e.x,e.y,18,'#ff9ef0',340,.5,5,0,true);part(e.x,e.y,10,'#7de3ff',300,.45,4,0,true);shake(2.2);G.fl=Math.max(G.fl,.12)}
+  else if(cr)text(e.x+rnd(-8,8),e.y-e.r-6,'かいしん '+d+'!','#ffe14a',22);
   else if(!quiet)text(e.x+rnd(-8,8),e.y-e.r,''+d,col,d>=40?20:15);
   if(e.hp<=0)killE(e);
 }
@@ -1221,7 +1278,8 @@ function updEnemies(dt){
     }
     let dx=p.x-e.x,dy=p.y-e.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
     let mx=dx*e.spd*sm,my=dy*e.spd*sm;
-    if(e.ty==='bat'){const w=Math.sin(e.t*5+e.ph)*60;mx+=-dy*w;my+=dx*w}
+    if(e.ty==='bat'||e.ty==='moth'){const w=Math.sin(e.t*5+e.ph)*60;mx+=-dy*w;my+=dx*w}
+    else if(e.ty==='spider'){const w=(Math.sin(e.t*3+e.ph)>0?1:-1)*70;mx+=-dy*w;my+=dx*w}
     e.x+=(mx+e.kx)*dt;e.y+=(my+e.ky)*dt;
     const kd=Math.exp(-7*dt);e.kx*=kd;e.ky*=kd;
     if(e.burn>0){e.burn-=dt;e.bt-=dt;if(e.bt<=0){e.bt=.5;hurt(e,e.bd*.5,0,0,0,'#ff9a3c',true);if(PT.length<470)PT.push({x:e.x,y:e.y-e.r,vx:rnd(-20,20),vy:-50,t:0,life:.4,s:5,c:'#ff9a2a',g:0,fire:true})}}
@@ -1231,7 +1289,8 @@ function updEnemies(dt){
     for(const a of g.allies){if(a.down>0||a.inv>0)continue;const ax=a.x-e.x,ay=a.y-e.y;
       if(ax*ax+ay*ay<(e.r+10)*(e.r+10)){const dd=Math.max(1,Math.round(e.dmg*.7*(1-a.def)));a.hp-=dd;a.inv=.6;text(a.x,a.y-26,'-'+dd,'#ffb0b0',13);
         if(a.hp<=0){a.hp=0;a.down=12;part(a.x,a.y,10,'#cccccc',120,.5,4);text(a.x,a.y-30,'たおれた…','#dddddd',13)}}}
-    if(e.king){e.st-=dt;if(e.st<=0){e.st=6;for(let k=0;k<6&&E.length<MAXE+20;k++){const a=k*1.047;mk(e.ty==='zombie'?'zombie':'slime',e.x+Math.cos(a)*(e.r+20),e.y+Math.sin(a)*(e.r+20),{xp:1})}}}
+    if(e.king){e.st-=dt;if(e.st<=0){e.st=6;const SN=11;for(let k=0;k<SN&&E.length<MAXE+30;k++){const a=k*6.283/SN;   // よびだしても いちいち じを ださない
+      const ty=e.ty==='zombie'?(k%3===2?BUGS[irnd(0,BUGS.length-1)]:'zombie'):(k%2?BUGS[irnd(0,BUGS.length-1)]:'slime');mk(ty,e.x+Math.cos(a)*(e.r+24),e.y+Math.sin(a)*(e.r+24),{xp:1})}}}
   }
   // separation（まいフレーム すこしずつ おしあう → ガタガタ しない）
   for(let i=0;i<E.length&&i<512;i++){
@@ -1319,8 +1378,7 @@ function finish(kind){
   SV.koban+=c.kob;
   g.first=null;
   if(g.clear&&g.mode==='story'&&g.ch>SV.story.cleared){SV.story.cleared=g.ch;const R=STORY[g.ch].reward;g.newCoins=saveCoins(R.coin);SV.koban+=R.koban;g.first=R}
-  g.pxp=Math.floor(g.kills/10)+Math.floor(g.T/15)+g.bossKills*25+(g.clear?60:0)+(g.first?100:0);
-  g.lvUp=addPXP(g.pxp);saveSV();
+  saveSV();
   g.lxb=Math.floor(g.T/10+g.kills/5);g.lxAll+=g.lxb;if(g.lxb>0)addXP(g.lxb);   // ルミテリア レベルの けいけんち
   if(kind==='silent'){return}
   $('pbtn').classList.remove('on');hideAll();joy=null;
@@ -1340,14 +1398,13 @@ function showResult(kind){
   h+=`<tr><td>ひろった コイン</td><td>+${c.pick}</td></tr><tr><td>じかん ボーナス</td><td>+${c.tb}</td></tr><tr><td>たおした ボーナス</td><td>+${c.kb}</td></tr>`;
   if(c.bb)h+=`<tr><td>ボスを たおした ボーナス</td><td>+${c.bb}</td></tr>`;
   if(c.cb)h+=`<tr><td>クリア ボーナス</td><td>+${c.cb}</td></tr>`;
-  h+=`<tr class="tot"><td>もらった コイン</td><td>+${c.total} 🪙</td></tr>`;
+  h+=`<tr class="tot"><td>もらった コイン</td><td>+${yen(c.total)} 🪙</td></tr>`;
   h+=`<tr class="tot"><td>もらった 小判</td><td>+${c.kob} 💰</td></tr>`;
-  h+=`<tr><td>⭐ プレイヤー けいけんち</td><td>+${g.pxp}</td></tr>`;
   h+=`<tr><td>🌈 ルミテリア けいけんち</td><td>+${g.lxAll}</td></tr>`;
-  $('r-tab').innerHTML=h;$('r-coin').textContent=loadMeta().coins;$('r-koban').textContent=SV.koban;
+  $('r-tab').innerHTML=h;$('r-coin').textContent=yen(loadMeta().coins);$('r-koban').textContent=SV.koban;
   let ex='';
-  if(g.lvUp)ex+=`<p style="color:#7de3ff;font-weight:bold">⬆️ プレイヤー レベルが ${SV.lv} に あがった！</p>`;
-  if(g.first)ex+=`<p style="color:#ffd34d;font-weight:bold">🎁 はじめての クリア ほうび：🪙 +${g.first.coin}・💰 小判 +${g.first.koban}</p>`;
+  {const nc=evoCostN(SV.evo.n+1);if(loadMeta().coins>=nc)ex+=`<p style="color:#7de3ff;font-weight:bold">🧬 コインが たまったよ！ ホームの「しんか」で つよく なれる（🪙${yen(nc)}）</p>`}
+  if(g.first)ex+=`<p style="color:#ffd34d;font-weight:bold">🎁 はじめての クリア ほうび：🪙 +${yen(g.first.coin)}・💰 小判 +${g.first.koban}</p>`;
   if(g.mode==='story'&&kind==='clear')ex+=`<p>👴「${STORY[g.ch].outro}」</p>`;
   $('r-extra').innerHTML=ex;
   show('o-result');
@@ -1358,10 +1415,11 @@ function show(id){hideAll();$(id).classList.add('on')}
 function toast2(h){const d=document.createElement('div');d.className='toast2';d.innerHTML=h;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function showTitle(){
   st='title';$('pbtn').classList.remove('on');$('skipbtn').classList.remove('on');
-  if(SV.last!==today()){SV.last=today();const up=addPXP(40);toast2('📅 きょうの ログイン ボーナス！ けいけんち +40'+(up?'<br>⬆️ プレイヤー レベル アップ！':''))}
+  if(SV.last!==today()){SV.last=today();saveCoins(60);mpTick();SV.mp=Math.min(MP_MAX,SV.mp+10);saveSV();toast2('📅 きょうの ログイン ボーナス！ 🪙 +60・⚡ MP +10')}
+  mpTick();renderMP();
   const m=loadMeta(),u=m.up||{};
-  $('t-coin').textContent=m.coins;$('t-koban').textContent=SV.koban;
-  $('t-lv').innerHTML=`<b>⭐ プレイヤー レベル ${SV.lv}</b> <span class="small">（タップで あげかたを みる）</span><div class="lvbar"><b style="width:${Math.floor(SV.xp/needXP(SV.lv)*100)}%"></b></div><div class="small">けいけんち ${SV.xp} / ${needXP(SV.lv)}　・こうげき +${2*(SV.lv-1)}%　・たいりょく +${3*(SV.lv-1)}</div>`;
+  $('t-coin').textContent=yen(m.coins);$('t-koban').textContent=SV.koban;
+  {const v=evoStats(),nc=evoCostN(SV.evo.n+1);$('t-lv').innerHTML=`<b>⭐ プレイヤー レベル ${pLv()}</b> <span class="small">（🧬 しんかで あがる・タップで ひらく）</span><div class="small">しんか：ふつう ${SV.evo.n}こ・ひっす ${SV.evo.s}こ　・こうげき +${v.atk}%　・たいりょく +${v.hp}<br>つぎの しんか 🪙${yen(nc)}</div>`}
   {const fr=(()=>{try{return JSON.parse(localStorage.getItem(LV_KEY))}catch(e){return null}})();if(fr&&fr.xp>lvData.xp)lvData.xp=fr.xp;
    const L=lvOf(lvData.xp),a0=xpFor(L),b0=xpFor(L+1),pr=L>=LV_MAX?100:Math.max(0,Math.min(100,Math.floor((lvData.xp-a0)/(b0-a0)*100)));
    $('t-llv').innerHTML=`<b>🌈 ルミテリア レベル ${L.toLocaleString()}</b> <span class="small">（ぜんぶの あそびで あがる）</span><div class="lvbar rb"><b style="width:${pr}%"></b></div><div class="small">${L>=LV_MAX?'さいだい レベル！':'つぎの レベルまで あと '+Math.max(0,b0-lvData.xp).toLocaleString()}　・ガチャ・サバイバー・ルミテリア ぜんぶで たまるよ</div>`}
@@ -1370,6 +1428,7 @@ function showTitle(){
   show('o-title');
 }
 function startRun(mode,ch){
+  if(mode&&mode!=='tut'&&!payMP())return;   // ⚡ MPを ${MP_COST} つかう
   G=newG(mode,ch);E=[];P=[];D=[];PT=[];FP=[];TX=[];FX=[];BH=[];WH=[];X=[];CP=[];camX=0;camY=0;joy=null;
   if(G.mode==='tut'){addSkill('knife');G.starter=false;hideAll();st='play';$('pbtn').classList.add('on');$('skipbtn').classList.add('on');banner('チュートリアル','#7de3ff');return}
   st='levelup';
@@ -1411,11 +1470,11 @@ function openStory(){
   STORY.forEach((c,i)=>{
     if(c.tut){h+=`<div class="row"><div class="ic">${c.ico}</div><div class="gr"><b>${c.name}</b><div class="ds">うごきかた・こうげき・レベルアップ・小判を おぼえる</div></div><button class="sub" data-tut>${SV.story.tut?'もういちど':'はじめる'}</button></div>`;return}
     const lock=i>SV.story.cleared+1,done=i<=SV.story.cleared;
-    h+=`<div class="row ${lock?'lock':''}"><div class="ic">${lock?'🔒':c.ico}</div><div class="gr"><b>${i}しょう ${c.name}</b><div class="ds">⏱️ ${Math.round(c.time/60)}ぷん いきのこる　${done?'✅ クリアずみ':'🎁 はじめての クリア：🪙'+c.reward.coin+'・💰'+c.reward.koban}</div></div><button data-ch="${i}" ${lock?'disabled':''}>${lock?'まだ':'あそぶ'}</button></div>`;
+    h+=`<div class="row ${lock?'lock':''}"><div class="ic">${lock?'🔒':c.ico}</div><div class="gr"><b>${i}しょう ${c.name}</b><div class="ds">⏱️ ${Math.round(c.time/60)}ぷん いきのこる　${done?'✅ クリアずみ':'🎁 はじめての クリア：🪙'+yen(c.reward.coin)+'・💰'+c.reward.koban}</div></div><button data-ch="${i}" ${lock?'disabled':''}>${lock?'まだ':'あそぶ'}</button></div>`;
   });
   menu(h+back());
   on('[data-tut]',startTutorial);
-  on('[data-ch]',d=>{const i=+d.ch,c=STORY[i];dialog(c.intro,()=>startRun('story',i),{bg:c.ico+c.ico+c.ico,skipLabel:'とばす ⏭'})});
+  on('[data-ch]',d=>{const i=+d.ch,c=STORY[i];mpTick();if(SV.mp<MP_COST){openMP(true);return}dialog(c.intro,()=>startRun('story',i),{bg:c.ico+c.ico+c.ico,skipLabel:'とばす ⏭'})});
 }
 /* パラメーター ひょうじ */
 function paramsHTML(key){
@@ -1438,7 +1497,7 @@ function openEquip(){
   h+=`<div class="row on"><div class="ic">${w?w.ico:'✋'}</div><div class="gr"><b>${w?rkb(w.rk)+w.name:'ぶき なし'}</b><div class="ds">${w?wLine(w):'🧰 たからばこで ぶきを てに いれよう'}</div>${w?`<div class="strong">💪 ${w.good}</div>`:''}</div>${w?'<button class="sub" data-unw>はずす</button>':''}</div>`;
   h+=paramsHTML(key);
   const cn=loadMeta().coins;
-  h+=`<h3>👕 コスチューム</h3><p class="small">⬆️ しんか：だい2けいたい 🪙${FORM_COST[2]}・だい3けいたい 🪙${FORM_COST[3]}（つよさが 1.5ばい → 2.2ばい！）　もっている 🪙${cn}</p>`+SV.cos.map(k=>{const C=COS[k],f=formOf(k),nc=FORM_COST[f+1];return `<div class="row ${eq.c===k?'on':''}"><div class="ic">${C.ico}</div><div class="gr"><b>${C.name}</b>${formBadge(k)}<div class="ds">${cosLine(C)}</div><div class="strong">💪 ${C.good}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button data-cos="${k}" ${eq.c===k?'disabled':''}>${eq.c===k?'きている':'きる'}</button>${f<3?`<button class="mini" data-evo="${k}" ${cn<nc?'disabled':''}>⬆️ しんか 🪙${nc}</button>`:''}</div></div>`}).join('');
+  h+=`<h3>👕 コスチューム</h3><p class="small">⬆️ しんか：だい2けいたい 🪙${yen(FORM_COST[2])}・だい3けいたい 🪙${yen(FORM_COST[3])}（つよさが 1.5ばい → 2.2ばい！）　もっている 🪙${yen(cn)}</p>`+SV.cos.map(k=>{const C=COS[k],f=formOf(k),nc=FORM_COST[f+1];return `<div class="row ${eq.c===k?'on':''}"><div class="ic">${C.ico}</div><div class="gr"><b>${C.name}</b>${formBadge(k)}<div class="ds">${cosLine(C)}</div><div class="strong">💪 ${C.good}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button data-cos="${k}" ${eq.c===k?'disabled':''}>${eq.c===k?'きている':'きる'}</button>${f<3?`<button class="mini" data-evo="${k}" ${cn<nc?'disabled':''}>⬆️ しんか 🪙${yen(nc)}</button>`:''}</div></div>`}).join('');
   h+='<h3>⚔️ ぶき（SSS → E）</h3>'+(SV.wpn.length?sortedW().map(x=>{const W=WPN_BY[x.id],hd=holder(x.u);
     return `<div class="row ${eq.w===x.u?'on':''}"><div class="ic">${W.ico}</div><div class="gr"><b>${rkb(W.rk)}${W.name}</b><div class="ds">${wLine(W)}</div><div class="strong">💪 ${W.good}</div>${hd&&hd!==key?`<div class="ds">🔁 いま ${allyName(hd)}が つかっている</div>`:''}</div><button data-w="${x.u}" ${eq.w===x.u?'disabled':''}>${eq.w===x.u?'つかっている':'そうび'}</button></div>`}).join('')
     :'<p class="small">まだ ぶきが ないよ。🧰 たからばこで てに いれよう</p>');
@@ -1464,7 +1523,7 @@ function openChests(res){
   let h=`<h2>🧰 たからばこ</h2><div class="money"><span>💰 小判 ${SV.koban}まい</span></div><p class="small">小判は ゲームの なかで たまに ひろえるよ（1かいの プレイで さいだい 8まい）。<br>ぶきの ランク：SSS ＞ SS ＞ S ＞ A ＞ B ＞ C ＞ D ＞ E</p>`;
   if(res){
     if(res.cos){const C=COS[res.cos];h+=`<div class="row on" style="justify-content:center;flex-direction:column;text-align:center"><div class="reveal">${C.ico}</div><b>めずらしい コスチューム「${C.name}」！</b><div class="strong">💪 ${C.good}</div></div>`}
-    else{const W=res.w;h+=`<div class="row on" style="justify-content:center;flex-direction:column;text-align:center"><div class="reveal">${W.ico}</div><b>${rkb(W.rk)}${W.name}</b><div class="ds">${wLine(W)}</div><div class="strong">💪 ${W.good}</div>${res.coin?`<div class="ds">もう ${WCOPY}こ もっているので 🪙 ${res.coin} コインに なった</div>`:res.n>1?`<div class="ds">${res.n}こめ（なかまにも もたせられるよ）</div>`:'<div class="ds">✨ あたらしい ぶき！</div>'}</div>`}
+    else{const W=res.w;h+=`<div class="row on" style="justify-content:center;flex-direction:column;text-align:center"><div class="reveal">${W.ico}</div><b>${rkb(W.rk)}${W.name}</b><div class="ds">${wLine(W)}</div><div class="strong">💪 ${W.good}</div>${res.coin?`<div class="ds">もう ${WCOPY}こ もっているので 🪙 ${yen(res.coin)} コインに なった</div>`:res.n>1?`<div class="ds">${res.n}こめ（なかまにも もたせられるよ）</div>`:'<div class="ds">✨ あたらしい ぶき！</div>'}</div>`}
   }
   for(const c of CHESTS){const tot=Object.values(c.w).reduce((a,b)=>a+b,0);
     const odds=RANKS.filter(r=>c.w[r]).map(r=>`${rkb(r)}${Math.round(c.w[r]/tot*1000)/10}%`).join(' ');
@@ -1476,12 +1535,12 @@ function openChests(res){
 /* なかま */
 function openAlly(){
   const cn=loadMeta().coins;
-  let h=`<h2>🤝 なかま</h2><div class="money"><span>🪙 ${cn}</span></div><p class="small">コインで なかまを やとうと、いっしょに じどうで たたかって くれるよ（${PARTY_MAX}にん まで）。<br>そうびは 🎽 そうび がめんの タブで きりかえ。</p>`;
+  let h=`<h2>🤝 なかま</h2><div class="money"><span>🪙 ${yen(cn)}</span></div><p class="small">コインで なかまを やとうと、いっしょに じどうで たたかって くれるよ（${PARTY_MAX}にん まで）。<br>そうびは 🎽 そうび がめんの タブで きりかえ。</p>`;
   for(const id in ALLY){const A=ALLY[id],a=SV.allies[id];
-    if(!a){h+=`<div class="row"><div class="ic">${A.ico}</div><div class="gr"><b>${A.job}の ${A.name}</b><div class="ds">HP ${A.hp}・こうげき ${A.dmg}</div><div class="strong">💪 ${A.good}</div></div><button data-hire="${id}" ${cn<A.cost?'disabled':''}>🪙${A.cost} やとう</button></div>`;continue}
+    if(!a){h+=`<div class="row"><div class="ic">${A.ico}</div><div class="gr"><b>${A.job}の ${A.name}</b><div class="ds">HP ${A.hp}・こうげき ${A.dmg}</div><div class="strong">💪 ${A.good}</div></div><button data-hire="${id}" ${cn<A.cost?'disabled':''}>🪙${yen(A.cost)} やとう</button></div>`;continue}
     const inP=SV.party.includes(id),k=1+.15*(a.lv-1),cost=upCost(a.lv);
     h+=`<div class="row ${inP?'on':''}"><div class="ic">${A.ico}</div><div class="gr"><b>${A.job}の ${A.name}　Lv ${a.lv}${a.lv>=ALLY_MAX?' MAX':''}</b><div class="ds">HP ${Math.round(A.hp*k)}・こうげき ${Math.round(A.dmg*k)}（つぎの Lvで +15%）</div><div class="strong">💪 ${A.good}</div>
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini" data-up="${id}" ${a.lv>=ALLY_MAX||cn<cost?'disabled':''}>⬆️ つよくする 🪙${cost}</button><button class="mini sub" data-party="${id}">${inP?'✅ いっしょに いく':'るすばん'}</button><button class="mini sub" data-eqa="${id}">🎽 そうび</button></div></div></div>`}
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini" data-up="${id}" ${a.lv>=ALLY_MAX||cn<cost?'disabled':''}>⬆️ つよくする 🪙${yen(cost)}</button><button class="mini sub" data-party="${id}">${inP?'✅ いっしょに いく':'るすばん'}</button><button class="mini sub" data-eqa="${id}">🎽 そうび</button></div></div></div>`}
   menu(h+back());
   on('[data-hire]',d=>{const A=ALLY[d.hire];if(loadMeta().coins<A.cost)return;saveCoins(-A.cost);SV.allies[d.hire]={lv:1};SV.eq[d.hire]={w:null,c:'normal'};
     if(SV.party.length<PARTY_MAX)SV.party.push(d.hire);addPXP(20);saveSV();toast2(`${A.ico} ${A.name}が なかまに なった！`);openAlly()});
@@ -1492,9 +1551,9 @@ function openAlly(){
 /* おみせ（コインで コスチュームを かう） */
 function openShop(){
   const cn=loadMeta().coins;
-  let h=`<h2>👕 おみせ</h2><div class="money"><span>🪙 ${cn}</span></div><p class="small">コスチュームごとに とくいな ことが ちがうよ。かったら 🎽 そうび で きがえよう。</p>`;
+  let h=`<h2>👕 おみせ</h2><div class="money"><span>🪙 ${yen(cn)}</span></div><p class="small">コスチュームごとに とくいな ことが ちがうよ。かったら 🎽 そうび で きがえよう。</p>`;
   for(const k in COS){const C=COS[k];if(C.price===0)continue;const has=SV.cos.includes(k);
-    h+=`<div class="row ${has?'on':''}"><div class="ic">${C.ico}</div><div class="gr"><b>${C.name}</b><div class="ds">${cosLine(C)}</div><div class="strong">💪 ${C.good}</div></div>${has?'<button disabled>もっている</button>':C.price==null?'<button disabled>🧰 たからばこ</button>':`<button data-buy="${k}" ${cn<C.price?'disabled':''}>🪙${C.price}</button>`}</div>`}
+    h+=`<div class="row ${has?'on':''}"><div class="ic">${C.ico}</div><div class="gr"><b>${C.name}</b><div class="ds">${cosLine(C)}</div><div class="strong">💪 ${C.good}</div></div>${has?'<button disabled>もっている</button>':C.price==null?'<button disabled>🧰 たからばこ</button>':`<button data-buy="${k}" ${cn<C.price?'disabled':''}>🪙${yen(C.price)}</button>`}</div>`}
   menu(h+back());
   on('[data-buy]',d=>{const C=COS[d.buy];if(loadMeta().coins<C.price||SV.cos.includes(d.buy))return;saveCoins(-C.price);SV.cos.push(d.buy);saveSV();toast2(`${C.ico} ${C.name}を かった！`);openShop()});
 }
@@ -1528,9 +1587,9 @@ window.LumiIAPGrant=function(id){
 /* ヘルプ（ホーム がめんの つかいかた） */
 function openHelp(){
   menu(`<h2>❓ ヘルプ（ホームの つかいかた）</h2><div class="help">
-  <p><b>⭐ プレイヤー レベル</b>：あそぶと けいけんちが たまって あがる。あがると こうげきと たいりょくが ふえる。タップで あげかた（7つ）が みられる。</p>
+  <p><b>🧬 しんか</b>：🪙 コインで じぶんを つよくする。ひだりが ふつうの しんか、みぎが ひっす しんか（つよいけど たかい）。ふつうを 5こ すすめると ひっすが 1つ ひらく。</p><p><b>⭐ プレイヤー レベル</b>：しんかを した かずで きまる（しんか 1つで +1）。</p><p><b>⚡ MP</b>：1かい あそぶと ${MP_COST} つかう。2ふんで 1 もどる。たべもので ふやせるけど ${MP_MAX}まで。</p><p><b>💥 かいしん・🌈 ちょうかいしん</b>：かいしんは 2ばい、ちょうかいしんは なんと 6ばい！</p>
   <p><b>🌈 ルミテリア レベル</b>：ガチャ・サバイバー・ルミテリア ぜんぶの あそびで けいけんちが たまって あがる、みんな きょうつうの レベル。たおした てきの かずや いきのびた じかんで ふえる。</p>
-  <p><b>✨ わざ</b>：レベルアップで 29しゅるいの わざから えらぶ（もてるのは 6つまで）。おなじ わざを えらぶと つよくなる。<b>2つの わざを Lv MAX</b> に すると「しんか わざ」が えらべるよ！（⚡ いなずま＋🌪️ サイクロン、🔥 ひ＋🚀 ロケット、☄️ メテオ＋❄️ こおり）</p>
+  <p><b>✨ わざ</b>：レベルアップで 29しゅるいの わざから えらぶ（いくつでも おぼえられる！）。おなじ わざを えらぶと つよくなる。<b>2つの わざを Lv MAX</b> に すると「しんか わざ」が えらべるよ！（⚡ いなずま＋🌪️ サイクロン、🔥 ひ＋🚀 ロケット、☄️ メテオ＋❄️ こおり）</p>
   <p><b>▶ スタート</b>：「📖 ストーリー」か「⚔️ ノーマル」を えらんで はじめる。</p>
   <p><b>📖 ストーリー</b>：ゾンビに こわされた まちを とりもどす おはなし。さいしょは チュートリアル（スキップ できる）。しょうを クリアすると つぎに すすめる。</p>
   <p><b>⚔️ ノーマル</b>：10ぷん いきのこれたら クリア。</p>
@@ -1543,14 +1602,54 @@ function openHelp(){
   <p><b>あそびかた</b>：PC は WASD・やじるしキー、スマホは がめんを ドラッグで うごく。こうげきは じどう。P／⏸ で ポーズ。</p>
   <p><b>🪙 コイン と 💰 小判</b>：コインは たくさん たまる。小判は めずらしくて、1かいの プレイで さいだい 8まい（ストーリーは 6まい）。</p></div>`+back());
 }
-function openLevel(){
-  menu(`<h2>⭐ プレイヤー レベル ${SV.lv}</h2><div class="lvbar"><b style="width:${Math.floor(SV.xp/needXP(SV.lv)*100)}%"></b></div><p class="small">けいけんち ${SV.xp} / ${needXP(SV.lv)}<br>いまの ボーナス：こうげき +${2*(SV.lv-1)}%・たいりょく +${3*(SV.lv-1)}（レベル 1つで こうげき +2%・たいりょく +3）</p>
-  <h3>レベルの あげかた</h3>${LVWAYS.map(w=>`<div class="row"><div class="ic">${w[0]}</div><div class="gr"><b>${w[1]}</b><div class="ds">${w[2]}</div></div></div>`).join('')}`+back());
+function openLevel(){openEvo()}
+function renderMP(){const el=$('t-mp');if(!el)return;mpTick();
+  el.innerHTML=`<b>⚡ MP ${SV.mp} / ${MP_MAX}</b>　<span class="small">1かい あそぶと ${MP_COST} つかう${SV.mp<MP_MAX?'・つぎの 1 まで '+mpNext():'・まんたん！'}（タップで たべものを たべる）</span><div class="mpbar"><b style="width:${SV.mp/MP_MAX*100}%"></b></div>`}
+setInterval(()=>{if(st==='title')renderMP()},1000);
+function openMP(short){
+  mpTick();const cn=loadMeta().coins;
+  let h=`<h2>⚡ MP</h2>${short?`<p style="color:#ff9e9e;font-weight:bold">MPが たりないよ！ あそぶには ⚡${MP_COST} いるよ</p>`:''}
+  <div class="money"><span>⚡ ${SV.mp} / ${MP_MAX}</span><span>🪙 ${yen(cn)}</span></div>
+  <p class="small">MPは 1かい あそぶと ${MP_COST} へる。${Math.round(MP_SEC/60)}ふんで 1 もどるよ${SV.mp<MP_MAX?'（つぎ '+mpNext()+'）':''}。<br>たべものを たべても ふえるけど、<b>${MP_MAX}までしか たべられない</b>よ。</p>`;
+  for(const f of MP_FOOD){const full=SV.mp>=MP_MAX,gain=Math.min(f.mp,MP_MAX-SV.mp);
+    h+=`<div class="row"><div class="ic">${f.ico}</div><div class="gr"><b>${f.name}</b><div class="ds">⚡ MP +${f.mp}${!full&&gain<f.mp?'（いまは +'+gain+' だけ）':''}</div></div><button data-food="${f.id}" ${full||cn<f.cost?'disabled':''}>${full?'おなか いっぱい':'🪙'+yen(f.cost)}</button></div>`}
+  menu(h+back());
+  on('[data-food]',d=>{const f=MP_FOOD.find(x=>x.id===d.food);mpTick();if(!f||SV.mp>=MP_MAX||loadMeta().coins<f.cost)return;
+    saveCoins(-f.cost);SV.mp=Math.min(MP_MAX,SV.mp+f.mp);if(SV.mp>=MP_MAX)SV.mpT=Date.now();saveSV();toast2(`${f.ico} もぐもぐ！ ⚡ MP ${SV.mp} / ${MP_MAX}`);openMP()});
+}
+function payMP(){mpTick();if(SV.mp<MP_COST){openMP(true);return false}
+  const wasFull=SV.mp>=MP_MAX;SV.mp-=MP_COST;if(wasFull)SV.mpT=Date.now();saveSV();return true}
+/* 🧬 しんか がめん：ひだり＝ふつうの しんか・みぎ＝ひっす しんか */
+function evoCell(e,cls,txt,data){return `<button class="en ${cls}" ${data||'disabled'}><b>${e.ico} ${e.nm}</b><span>+${e.v}${e.u}</span>${txt}</button>`}
+function openEvo(){
+  const cn=loadMeta().coins,n=SV.evo.n,sN=SV.evo.s,open=evoOpenS(),v=evoStats();
+  let h=`<h2>🧬 しんか</h2><div class="money"><span>🪙 ${yen(cn)}</span><span>⭐ プレイヤー レベル ${pLv()}</span></div>
+  <p class="small">コインで じぶんを つよく できるよ。しんかを 1つ するたびに <b>プレイヤー レベルが 1 あがる</b>！<br>
+  ひだりの「ふつうの しんか」を すすめて、⭐の ところまで いくと、となりの「ひっす しんか」が 1つ できるように なる。ひっすは たかいけど ずっと つよい！</p>
+  <p class="small">いまの しんか ボーナス：こうげき +${v.atk}%・たいりょく +${v.hp}・まもり +${v.def}%・スキル +${v.skill}%・かいしん +${v.crit}%・ちょうかいしん +${v.scrit}%・うん +${v.luck}%・はやさ +${v.spd}%・コイン +${v.coin}%</p>
+  <div class="evo"><div class="hd n">⬆️ ふつうの しんか（${n}）</div><div class="hd s">🌟 ひっす しんか（${sN}）</div>`;
+  const from=Math.max(1,n-3),to=n+12;
+  for(let i=to;i>=from;i--){   // うえに いくほど さき（つぎの しんかは した）
+    const e=evoN(i),c=evoCostN(i);
+    h+=i<=n?evoCell(e,'done','<span>✅ できた</span>'):i===n+1?evoCell(e,'nx'+(i%EVO_STEP===0?' star':''),`<span class="c">🪙${yen(c)}${cn<c?'（たりない）':''}</span>`,`data-evn="${i}"`):evoCell(e,'lock',`<span>🔒 🪙${yen(c)}</span>`);
+    if(i%EVO_STEP===0){const j=i/EVO_STEP,es=evoS(j),cs=evoCostS(j);
+      h+=j<=sN?evoCell(es,'sp done','<span>✅ できた</span>'):(j===sN+1&&j<=open)?evoCell(es,'sp nx',`<span class="c">🪙${yen(cs)}${cn<cs?'（たりない）':''}</span>`,`data-evs="${j}"`)
+        :evoCell(es,'sp lock',j<=open?`<span>🔒 まえの ひっすが さき・🪙${yen(cs)}</span>`:`<span>🔒 ふつう ${i}こで ひらく・🪙${yen(cs)}</span>`)}
+    else h+='<div class="en gap"></div>';
+  }
+  h+='</div><p class="small">⬇️ したから うえに すすむよ。しんかは どこまでも つづく！</p>';
+  menu(h+back());
+  on('[data-evn]',d=>{const i=+d.evn;if(i!==SV.evo.n+1)return;const c=evoCostN(i);if(loadMeta().coins<c){toast2('🪙 コインが たりないよ');return}
+    saveCoins(-c);SV.evo.n++;SV.lv=pLv();saveSV();const e=evoN(i);
+    toast2(`🧬 しんか！ ${e.ico} ${e.nm} +${e.v}${e.u}<br>⭐ プレイヤー レベル ${pLv()}`+(i%EVO_STEP===0?'<br>🌟 ひっす しんかが できるように なった！':''));openEvo()});
+  on('[data-evs]',d=>{const j=+d.evs;if(j!==SV.evo.s+1||j>evoOpenS())return;const c=evoCostS(j);if(loadMeta().coins<c){toast2('🪙 コインが たりないよ');return}
+    saveCoins(-c);SV.evo.s++;SV.lv=pLv();saveSV();const e=evoS(j);toast2(`🌟 ひっす しんか！ ${e.ico} ${e.nm} +${e.v}${e.u}<br>⭐ プレイヤー レベル ${pLv()}`);openEvo()});
+  {const b=$('m-body').querySelector('.en.nx');if(b)setTimeout(()=>b.scrollIntoView({block:'center'}),30)}
 }
 function openLevelUp(){
   const g=G;st='levelup';
   const owned=Object.keys(g.sk);
-  const pool=SKIDS.filter(id=>g.sk[id]?g.sk[id].lv<5:owned.length<6);
+  const pool=SKIDS.filter(id=>!g.sk[id]||g.sk[id].lv<5);   // わざは いくつでも おぼえられる
   const evo=Object.keys(SK).filter(id=>SK[id].evo&&!g.sk[id]&&SK[id].evo.every(x=>g.sk[x]&&g.sk[x].lv>=5)).slice(0,1);
   if(!pool.length&&!evo.length){g.pending=0;g.p.hp=Math.min(g.p.mh,g.p.hp+30);st='play';return}
   for(let i=pool.length-1;i>0;i--){const j=irnd(0,i);[pool[i],pool[j]]=[pool[j],pool[i]]}
@@ -1572,7 +1671,7 @@ function mgResult(game,title,score,unit,reward){
   MGT++;
   const m=SV.mini,nb=score>m[game];if(nb)m[game]=score;m.plays++;
   if(reward>0)saveCoins(reward);addPXP(3);addXP(Math.min(30,reward));saveSV();
-  menu(`<h2>${title}</h2><p style="font-size:22px">${score}${unit}！</p>${nb&&score>0?'<p style="color:#ffd34d;font-weight:bold">🎉 じこベスト こうしん！</p>':''}<p style="font-size:20px;color:#ffd34d;font-weight:bold">🪙 +${reward} もらったよ！</p><p class="small">いま の コイン：${loadMeta().coins}</p>
+  menu(`<h2>${title}</h2><p style="font-size:22px">${score}${unit}！</p>${nb&&score>0?'<p style="color:#ffd34d;font-weight:bold">🎉 じこベスト こうしん！</p>':''}<p style="font-size:20px;color:#ffd34d;font-weight:bold">🪙 +${yen(reward)} もらったよ！</p><p class="small">いま の コイン：${loadMeta().coins}</p>
     <p><button class="btn" data-again>🔁 もういちど</button></p><p><button class="btn sub" data-back>🎮 ミニゲームへ</button></p>`+back());
   on('[data-again]',()=>{if(game==='whack')playWhack();else playMemo()});
   on('[data-back]',openMini);
@@ -1646,7 +1745,7 @@ $('b-ally').addEventListener('click',openAlly);
 $('b-shop').addEventListener('click',openShop);
 $('b-iap').addEventListener('click',openIAP);
 $('b-help').addEventListener('click',openHelp);
-$('t-lv').addEventListener('click',openLevel);
+$('t-lv').addEventListener('click',openEvo);$('b-evo').addEventListener('click',openEvo);$('t-mp').addEventListener('click',()=>openMP());
 $('skipbtn').addEventListener('click',()=>{if(G.mode==='tut'&&(st==='play'||st==='pause'||st==='levelup'))finish('skip')});
 $('b-resume').addEventListener('click',resume);
 $('b-quit').addEventListener('click',()=>{if(st==='pause')finish('quit')});
@@ -1827,6 +1926,47 @@ function drawEnemy(e){
     ctx.beginPath();ctx.arc(0,0,9,0,6.3);fs(C);
     if(!f){oval(-3.5,-1,2,2.5,'#fff');oval(3.5,-1,2,2.5,'#fff');oval(-3.3,-.6,1,1.4,'#e0183a');oval(3.7,-.6,1,1.4,'#e0183a');
       ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-3,4);ctx.lineTo(-2,7);ctx.lineTo(-1,4);ctx.moveTo(1,4);ctx.lineTo(2,7);ctx.lineTo(3,4);ctx.fill()}
+  }else if(e.ty==='ladybug'){   // てんとうむし
+    const lg=Math.sin(e.t*16)*2.5;ctx.lineWidth=1.8;
+    for(const sd of[-1,1])for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(sd*8,i*5);ctx.lineTo(sd*15,i*6+(i?lg*i:lg)*sd);ctx.stroke()}
+    ctx.lineWidth=2.5;oval(0,-11,7,5.5,f?'#fff':'#2a1f3d');ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,1,12,13,0,0,6.3);fs(C);
+    if(!f){ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(0,14);ctx.lineWidth=1.6;ctx.stroke();
+      for(const[x,y,r]of[[-5,-3,2.6],[5,-3,2.6],[-6,6,2.2],[6,6,2.2],[0,10,1.6]])oval(x,y,r,r,'#2a1f3d');
+      oval(-3,-12,1.6,1.8,'#fff');oval(3,-12,1.6,1.8,'#fff');oval(-4,-5,3,1.6,'rgba(255,255,255,.45)')}
+  }else if(e.ty==='spider'){   // くも
+    const lg=Math.sin(e.t*18);ctx.lineWidth=2;
+    for(const sd of[-1,1])for(let i=0;i<4;i++){const yy=-5+i*4,w=(i%2?lg:-lg)*3;ctx.beginPath();ctx.moveTo(sd*6,yy);ctx.quadraticCurveTo(sd*14,yy-8+w,sd*19,yy+4+w);ctx.stroke()}
+    ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,5,9,0,6.3);fs(C);ctx.beginPath();ctx.arc(0,-6,7,0,6.3);fs(f?'#fff':shade(e.col,1.3));
+    if(!f){for(const[x,y,r]of[[-3,-7,1.8],[3,-7,1.8],[-1.2,-10,1.1],[1.2,-10,1.1]])oval(x,y,r,r,'#ff3a5a');
+      ctx.beginPath();ctx.moveTo(-2,-1);ctx.lineTo(-3,2);ctx.moveTo(2,-1);ctx.lineTo(3,2);ctx.lineWidth=1.6;ctx.strokeStyle='#fff';ctx.stroke();ctx.strokeStyle=OL;
+      ctx.beginPath();ctx.moveTo(-4,6);ctx.lineTo(0,3);ctx.lineTo(4,6);ctx.lineTo(0,10);ctx.closePath();ctx.fillStyle='#ff5a7a';ctx.fill()}
+  }else if(e.ty==='beetle'){   // カブトムシ
+    const lg=Math.sin(e.t*10)*2;ctx.lineWidth=2;
+    for(const sd of[-1,1])for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(sd*10,i*6+2);ctx.lineTo(sd*17,i*7+2+lg*sd*(i||1));ctx.stroke()}
+    ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(-2,-12);ctx.quadraticCurveTo(-4,-22,0,-27);ctx.quadraticCurveTo(4,-22,2,-12);ctx.closePath();fs(f?'#fff':'#2a2440');
+    ctx.beginPath();ctx.moveTo(-5,-25);ctx.lineTo(5,-25);ctx.lineWidth=2.5;ctx.stroke();
+    oval(0,-10,8,5,f?'#fff':shade(e.col,.7));ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,4,12,13,0,0,6.3);fs(C);
+    if(!f){ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(0,17);ctx.lineWidth=1.6;ctx.stroke();
+      oval(-5,-2,3.2,6,'rgba(255,255,255,.35)');oval(-3,-11,1.4,1.4,'#ffe45c');oval(3,-11,1.4,1.4,'#ffe45c')}
+  }else if(e.ty==='moth'){   // ガ
+    const w=Math.abs(Math.sin(e.t*12));
+    for(const sd of[-1,1]){ctx.save();ctx.scale(sd,1);
+      ctx.beginPath();ctx.ellipse(9,-5,11*(.5+w*.5),8,-.4,0,6.3);fs(f?'#fff':C);
+      ctx.beginPath();ctx.ellipse(8,7,7*(.5+w*.5),6,.4,0,6.3);fs(f?'#fff':shade(e.col,.85));
+      if(!f){oval(10*(.5+w*.5)+1,-5,3,3,'#ffe45c');oval(10*(.5+w*.5)+1,-5,1.4,1.4,'#2a1f3d')}
+      ctx.restore()}
+    ctx.beginPath();ctx.ellipse(0,2,4,11,0,0,6.3);fs(f?'#fff':'#8a6a5a');
+    ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-2,-8);ctx.quadraticCurveTo(-6,-16,-9,-15);ctx.moveTo(2,-8);ctx.quadraticCurveTo(6,-16,9,-15);ctx.stroke();
+    if(!f){oval(-2,-6,1.2,1.4,'#fff');oval(2,-6,1.2,1.4,'#fff')}
+  }else if(e.ty==='worm'){   // いもむし オバケ
+    ctx.lineWidth=2.5;
+    for(let i=3;i>=0;i--){const x=-i*7+Math.sin(e.t*7-i)*1.5,yy=Math.sin(e.t*7-i*1.1)*2.5+i*1.5;ctx.beginPath();ctx.arc(x+8,yy+2,i?8:10,0,6.3);fs(f?'#fff':i%2?shade(e.col,.85):C)}
+    if(!f){const hx=8,hy=Math.sin(e.t*7)*2.5+2;oval(hx-3.5,hy-2,2.8,3.2,'#fff');oval(hx+3.5,hy-2,2.8,3.2,'#fff');oval(hx-3,hy-1.5,1.3,1.7,'#2a1f3d');oval(hx+4,hy-1.5,1.3,1.7,'#2a1f3d');
+      ctx.beginPath();ctx.arc(hx,hy+3,2.5,.2,2.9);ctx.lineWidth=1.5;ctx.stroke();
+      ctx.beginPath();ctx.moveTo(hx-4,hy-9);ctx.lineTo(hx-6,hy-15);ctx.moveTo(hx+4,hy-9);ctx.lineTo(hx+6,hy-15);ctx.stroke();oval(hx-6,hy-15,1.6,1.6,'#ffe45c');oval(hx+6,hy-15,1.6,1.6,'#ffe45c')}
   }else{
     const y=Math.abs(bn)*-1.5;
     ctx.beginPath();ctx.roundRect(-9,8,7,7,2);fs(C);ctx.beginPath();ctx.roundRect(2,8,7,7,2);fs(C);
@@ -1972,6 +2112,9 @@ function drawTexts(){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   for(const t of TX){const a=1-t.t/t.life,sc=t.t<.1?1+(.1-t.t)*5:1;
     ctx.globalAlpha=Math.min(1,a*2);ctx.font='bold '+Math.round(t.sz*sc)+'px '+FF;
+    if(t.sup){const ww=ctx.measureText(t.s).width/2,gr=ctx.createLinearGradient(t.x-ww,0,t.x+ww,0),h=(t.t*400)%360;
+      gr.addColorStop(0,`hsl(${h},100%,65%)`);gr.addColorStop(.5,`hsl(${(h+120)%360},100%,70%)`);gr.addColorStop(1,`hsl(${(h+240)%360},100%,65%)`);
+      ctx.save();ctx.shadowColor='#ff4fd8';ctx.shadowBlur=14;ctx.lineWidth=6;ctx.strokeStyle='#2a1f3d';ctx.strokeText(t.s,t.x,t.y-t.t*18);ctx.fillStyle=gr;ctx.fillText(t.s,t.x,t.y-t.t*18);ctx.restore();continue}
     ctx.lineWidth=4;ctx.strokeStyle='#2a1f3d';ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle=t.c;ctx.fillText(t.s,t.x,t.y)}
   ctx.globalAlpha=1;
 }
@@ -2079,14 +2222,16 @@ function drawHUD(){
   if(g.fl>0){ctx.fillStyle='rgba(255,255,255,'+Math.min(.5,g.fl*.6)+')';ctx.fillRect(0,0,W,H)}
   if(g.red>0){const gr=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,'rgba(255,0,0,0)');gr.addColorStop(1,'rgba(255,40,40,'+g.red*1.4+')');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
   // xp
-  bar(0,0,W,14,g.xp/g.need,'#5de0ff','rgba(0,0,0,.5)');
-  stxt('Lv '+g.lv,8,7,11,'#fff');
+  {const bw=62;bar(bw,0,W-bw,16,g.xp/g.need,'#5de0ff','rgba(0,0,0,.5)');
+   ctx.fillStyle='#2a1f3d';ctx.beginPath();ctx.roundRect(0,0,bw+6,20,[0,0,10,0]);ctx.fill();ctx.strokeStyle='#5de0ff';ctx.lineWidth=2;ctx.stroke();
+   stxt('Lv '+g.lv,(bw+6)/2,10,14,'#ffe27a','center')}
   // hp
   bar(10,24,150,18,p.hp/p.mh,p.hp/p.mh>.3?'#ff6b8a':'#ff3b3b');
   stxt('❤ '+Math.ceil(p.hp)+' / '+p.mh,16,33,12,'#fff');
   // skills
-  for(let i=0;i<6;i++){
-    const x=10+i*37,y=48,id=Object.keys(g.sk)[i];
+  const skl=Object.keys(g.sk),perRow=clamp(Math.floor((W*.5-20)/37),4,8),rowsN=Math.max(1,Math.ceil(Math.max(6,skl.length)/perRow));
+  for(let i=0;i<Math.max(6,skl.length);i++){
+    const x=10+(i%perRow)*37,y=48+Math.floor(i/perRow)*37,id=skl[i];
     ctx.fillStyle='rgba(22,20,34,.75)';ctx.beginPath();ctx.roundRect(x,y,34,34,8);ctx.fill();
     ctx.strokeStyle=id?'rgba(255,211,77,.8)':'rgba(255,255,255,.15)';ctx.lineWidth=2;ctx.stroke();
     if(id){ctx.font='19px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(skIco(id,g.sk[id].lv),x+17,y+16);
@@ -2097,10 +2242,10 @@ function drawHUD(){
   else if(g.mode==='story')stxt('のこり '+fmt(Math.max(0,g.goal-g.T)),W/2,34,22,'#fff','center');
   else stxt(fmt(g.T),W/2,34,24,'#fff','center');
   const c=calc();
-  stxt('🪙 '+c.total,W-62,38,18,'#ffd34d','right');
+  stxt('🪙 '+yen(c.total),W-62,38,18,'#ffd34d','right');
   stxt('たおした '+g.kills,W-62,58,13,'#fff','right');
   if(g.mode!=='tut')stxt('💰 '+g.koban+'/'+g.kobanCap,W-62,76,13,'#ffe27a','right');
-  g.allies.forEach((a,i)=>{const x=10+i*56,y=88;ctx.fillStyle='rgba(22,20,34,.75)';ctx.beginPath();ctx.roundRect(x,y,52,24,8);ctx.fill();
+  g.allies.forEach((a,i)=>{const x=10+i*56,y=88+(rowsN-1)*37;ctx.fillStyle='rgba(22,20,34,.75)';ctx.beginPath();ctx.roundRect(x,y,52,24,8);ctx.fill();
     ctx.font='14px '+FF;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(a.down>0?'💤':ALLY[a.id].ico,x+4,y+12);
     bar(x+22,y+9,26,6,a.down>0?0:a.hp/a.mh,'#7de3ff')});
   if(g.tut&&g.tut.step<=5){const t=g.tut,msg=TUTTXT[t.step],bw=Math.min(W-20,520),bx=W/2-bw/2,by=H-150;
@@ -2126,6 +2271,11 @@ function drawHUD(){
   // low hp warning
   if(p.hp/p.mh<.3&&st==='play'){ctx.globalAlpha=.2+.15*Math.sin(g.T*8);ctx.strokeStyle='#ff3b3b';ctx.lineWidth=10;ctx.strokeRect(0,0,W,H);ctx.globalAlpha=1}
 }
+// けいたいで わざの みためが かわる：だい2けいたい＝むらさき〜みずいろの オーラ、だい3けいたい＝きんいろ
+function skGlow(on){const fm=G&&!(st==='title'||st==='menu')?G.fm|0:1;
+  if(!on||fm<2){ctx.shadowBlur=0;ctx.shadowColor='rgba(0,0,0,0)';return}
+  const pu=.75+.25*Math.sin(G.T*9);ctx.shadowColor=fm===3?'rgba(255,214,80,'+(.85*pu+.15)+')':(Math.sin(G.T*3)>0?'rgba(190,120,255,.95)':'rgba(110,230,255,.95)');
+  ctx.shadowBlur=(fm===3?20:15)*pu*Z*dpr;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0}
 function draw(){
   const g=G,p=g.p;
   const menuish=st==='title'||st==='menu';
@@ -2139,10 +2289,10 @@ function draw(){
   drawGround();
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const d of D)if(Math.abs(d.x-cx)<VW+20&&Math.abs(d.y-cy)<VH+20)drawDrop(d);
-  drawHoles();
-  drawX(1);
+  skGlow(1);drawHoles();
+  drawX(1);skGlow(0);
   drawCorpses();
-  drawFlameCone();
+  skGlow(1);drawFlameCone();skGlow(0);
   const vis=[];for(const e of E){if(Math.abs(e.x-cx)<VW+80&&Math.abs(e.y-cy)<VH+80)vis.push(e)}
   vis.sort((a,b)=>a.y-b.y);
   let heroDone=false;
@@ -2150,12 +2300,14 @@ function draw(){
   if(!heroDone)drawHero();
   if(!menuish){for(const a of g.allies)drawAlly(a);drawMirrors()}
   drawDusk();
+  skGlow(1);
   drawWhirls();
   drawPlates();
   for(const o of P)drawProj(o);
   drawX(0);
+  skGlow(0);
   drawParts();
-  drawFlames();
+  skGlow(1);drawFlames();skGlow(0);
   drawFx();
   // hp bars of enemies (bosses handled in HUD) ; small bars when damaged
   for(const e of vis){if(!e.boss&&e.hp<e.mh){const w=e.r*1.6;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(e.x-w/2,e.y-e.r-9,w,4);ctx.fillStyle='#ff6b6b';ctx.fillRect(e.x-w/2,e.y-e.r-9,w*Math.max(0,e.hp/e.mh),4)}}
