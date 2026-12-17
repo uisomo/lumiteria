@@ -12,6 +12,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1c2b1e;color:#f4f1fb;
   font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+@media (min-width:900px){
+ #o-title .tpanel{width:min(96vw,1040px);display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+ #o-title .tcol-r{padding-top:4px}
+ #o-title .home-grid{grid-template-columns:1fr 1fr 1fr}#o-title .home-grid .btn.evo{grid-column:1/4}#o-title .home-grid .btn:last-child{grid-column:span 2}
+ }
+.combo{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;text-align:left;background:#2e2748;border:2px solid #4a4170;border-radius:14px;padding:8px 10px;margin:6px 0}
+.combo .cx{font-size:26px;white-space:nowrap}.combo.ok{border-color:#ffd34d}
+.card .cb{font-size:12px;color:#ffe27a;margin-top:3px}
+.reroll{margin-top:10px}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,20,.55);padding:12px;z-index:5}
 .ov.on{display:flex}
 .panel{background:rgba(22,20,34,.88);border:2px solid rgba(255,211,77,.4);border-radius:22px;padding:20px 22px;
@@ -158,6 +167,7 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
 <button id="skipbtn">チュートリアルを スキップ ⏭</button>
 
 <div class="ov on" id="o-title"><div class="panel tpanel">
+ <div class="tcol tcol-l">
   <div class="logo">
     <div class="lg-moon"></div>
     <div class="lg-top">ルミテリア</div>
@@ -165,11 +175,13 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
     <div class="lg-sub">🧟 ゾンビの だいぐんを ぶっとばせ！ 🧟</div>
     <div class="lg-z"><span>🧟</span><span>🧟‍♀️</span><span>🦸</span><span>🧟‍♂️</span><span>🧟</span></div>
   </div>
-  <div class="lvbox" id="t-lv"></div>
-  <div class="lvbox" id="t-llv" style="cursor:default"></div>
-  <div class="money"><span>🪙 <span id="t-coin">0</span></span><span>💰 小判 <span id="t-koban">0</span></span></div>
-  <div class="mpbox" id="t-mp"></div>
   <button class="btn big" id="b-start">▶ スタート</button>
+  <div class="mpbox" id="t-mp"></div>
+  <div class="lvbox" id="t-llv" style="cursor:default"></div>
+ </div>
+ <div class="tcol tcol-r">
+  <div class="money"><span>🪙 <span id="t-coin">0</span></span><span>💰 小判 <span id="t-koban">0</span></span></div>
+  <div class="lvbox" id="t-lv"></div>
   <div class="home-grid">
     <button class="btn evo" id="b-evo">🧬 しんか（コインで じぶんを つよくする）</button>
     <button class="btn sub" id="b-equip">🎽 そうび</button>
@@ -177,11 +189,13 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
     <button class="btn sub" id="b-ally">🤝 なかま</button>
     <button class="btn sub" id="b-shop">👕 おみせ</button>
     <button class="btn sub" id="b-iap">💎 ショップ</button>
+    <button class="btn sub" id="b-combo">🔗 しんかの くみあわせ</button>
     <button class="btn sub" id="b-help">❓ ヘルプ</button>
     <button class="btn sub" id="b-mini">🎮 ミニゲーム</button>
   </div>
   <div class="small" id="t-up"></div>
   <a class="btn sub" href="world.html">← ルミテリアに もどる</a>
+ </div>
 </div></div>
 
 <div class="ov" id="o-menu"><div class="panel" id="m-body"></div></div>
@@ -197,6 +211,7 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
   <h2 id="c-title">レベルアップ！</h2>
   <div class="small" id="c-sub">スキルを 1つ えらんでね</div>
   <div class="cards" id="c-list"></div>
+  <button class="btn sub reroll" id="b-reroll">🎲 えらびなおす</button>
 </div></div>
 
 <div class="ov" id="o-pause"><div class="panel">
@@ -351,6 +366,7 @@ tempest:{evo:['bolt','cyclone'],ico:'⛈️',name:'ゴロゴロ テンペスト'
 hellfire:{evo:['flame','rocket'],ico:'🌋',name:'ごうかの ほのお',d:['ほのおと ロケットが ひとつに！ ばくはつの ほのおが ふりそそぐ']},
 cosmos:{evo:['meteor','nova'],ico:'🌌',name:'コスモ ストーム',d:['いんせきと こおりが ひとつに！ ほしぞらが てきを つつむ']}
 };
+const EVO_OF={};for(const k in SK)if(SK[k].evo)for(const x of SK[k].evo)(EVO_OF[x]=EVO_OF[x]||[]).push(k);
 
 /* ---------- MAX（Lv5）で なまえが かわって さいきょうに！ ---------- */
 const MAXN={knife:['🗡️','むげん ブレード'],rocket:['🚀','ギガ ロケット'],guard:['🛡️','ぜったい バリア'],plate:['⚙️','ごうおん ギア'],laser:['🔆','ギガ レーザー'],bolt:['🌩️','らいてい ゼウス'],magnet:['🧲','ちょう じりょく'],hole:['🕳️','ビッグバン ホール'],flame:['🔥','ごくえん ほのお'],boom:['💥','ちょう ばくおん'],cyclone:['🌪️','だい サイクロン'],
@@ -615,7 +631,13 @@ const CHESTS=[
  {id:'wood',name:'きの たからばこ',ico:'📦',cost:3,w:{E:40,D:32,C:20,B:7,A:1}},
  {id:'silver',name:'ぎんの たからばこ',ico:'🗃️',cost:8,w:{D:20,C:35,B:26,A:14,S:4,SS:1}},
  {id:'gold',name:'きんの たからばこ',ico:'🧰',cost:20,w:{B:24,A:36,S:26,SS:11,SSS:3},cos:.2},
- {id:'cosbox',name:'コスチュームの たからばこ',ico:'🎁',cost:12,w:{},cosOnly:true}
+ {id:'cosbox',name:'コスチュームの たからばこ',ico:'🎁',cost:12,w:{},cosOnly:true},
+ {id:'lucky',name:'ラッキー たからばこ',ico:'🍀',cost:5,w:{E:30,D:25,C:20,B:12,A:8,S:4,SS:1}},
+ {id:'star',name:'ほしの たからばこ',ico:'⭐',cost:15,w:{C:10,B:35,A:35,S:18,SS:2}},
+ {id:'ruby',name:'ルビーの たからばこ',ico:'💎',cost:35,w:{A:20,S:40,SS:28,SSS:12},cos:.35},
+ {id:'rainbow',name:'にじの たからばこ',ico:'🌈',cost:60,w:{S:30,SS:45,SSS:25},cos:.5},
+ {id:'cosdx',name:'デラックス コスチュームばこ',ico:'🎀',cost:30,w:{},cosOnly:true,rare:true},
+ {id:'daily',name:'きょうの ただ たからばこ',ico:'📅',cost:0,w:{D:15,C:30,B:30,A:18,S:6,SS:1},daily:true}
 ];
 const WCOPY=4; // おなじ ぶきは 4こまで（じぶん＋なかま 3にん）。それより おおいと コインに なる
 /* ---------- かきん（スマホアプリ よう） ---------- */
@@ -650,7 +672,7 @@ function newG(mode,ch){
     atk:(1+.1*(up.atk|0))*(1+cs.atk/100),pick:45+cs.pick,shake:0,red:0,banner:null,sp:1,bi:0,swarm:50,sk:{},starter:true,bossMsg:null,
     mode:mode||'normal',ch:ch|0,goal:600,bosses:BOSSES,mix:null,swarmOn:true,koban:0,kobanCap:5,kobanMax:8,bossKills:0,
     crit:Math.min(.75,.05+cs.crit/100),scrit:Math.min(.6,.2+(cs.scrit||0)/100),cdm:1+cs.skill/100,def:Math.min(.6,Math.max(-.3,cs.def/100)),luck:cs.luck/100,meat:cs.meat,regen:cs.regen,coinMul:1+cs.coin/100,
-    allies:[],tut:null,_gf:(GF.length=0,CL.length=0),fl:0,lxp:0,lxT:0,lxAll:0,ev:null,evT:(mode==='tut'?1e9:55+Math.random()*20),maxN:0,f3:formOf(SV.eq.me.c)===3,fm:formOf(SV.eq.me.c),
+    allies:[],tut:null,reroll:2,_gf:(GF.length=0,CL.length=0),fl:0,lxp:0,lxT:0,lxAll:0,ev:null,evT:(mode==='tut'?1e9:55+Math.random()*20),maxN:0,f3:formOf(SV.eq.me.c)===3,fm:formOf(SV.eq.me.c),
     p:{x:0,y:0,hp:mh,mh,spd:150*(1+.05*(up.spd|0))*Math.max(.5,1+cs.spd/100),inv:0,fx:1,fy:0,vx:0,vy:0,moving:false,t:0,wp:0}};
   if(g.mode==='story'){const C=STORY[g.ch];g.goal=C.time;g.bosses=C.bosses;g.mix=C.mix;g.swarmOn=C.swarm;g.kobanCap=4;g.kobanMax=6}
   if(g.mode==='tut'){g.goal=1e9;g.bosses=[];g.mix={zombie:1};g.swarmOn=false;g.kobanCap=1;g.kobanMax=1;g.tut={step:1,dist:0,k0:0,t:0}}
@@ -1059,6 +1081,7 @@ function updSkills2(dt){
       areaHit(p.x,p.y,84,6,30,'#ffb060',true,e=>{e.burn=2.5;e.bd=12})}}
   if(S.cosmos){const s=S.cosmos;s.t-=dt;
     if(s.t<=0&&E.length){s.t=3.6;castNova(260,38,3.5);castMeteors(6,70,50)}}
+
 }
 function updX(dt){
   const p=G.p;
@@ -1520,6 +1543,11 @@ function showTitle(){
   $('t-up').textContent=bits.length?'ルミテリアの アップグレードが はんえい: '+bits.join(' / '):'';
   show('o-title');
 }
+/* ---------- 🔗 しんかの くみあわせ ひょう ---------- */
+function openCombo(){let h='<h2>🔗 しんかの くみあわせ</h2><p class="small">2つの わざを どっちも MAX（★★★）に すると、レベルアップの ときに しんか わざが でるよ！</p>';
+  for(const k in SK){const o=SK[k];if(!o.evo)continue;const[a,b]=o.evo;
+    h+=`<div class="combo"><div class="cx">${SK[a].ico}＋${SK[b].ico}→${o.ico}</div><div><b>${o.name}</b><div class="small">${SK[a].name} ＋ ${SK[b].name}<br>${o.d[0]}</div></div></div>`}
+  menu(h+back())}
 function startRun(mode,ch){
   if(mode&&mode!=='tut'&&!payMP())return;   // ⚡ MPを ${MP_COST} つかう
   G=newG(mode,ch);E=[];P=[];D=[];PT=[];FP=[];TX=[];FX=[];BH=[];WH=[];X=[];CP=[];camX=0;camY=0;joy=null;
@@ -1606,9 +1634,10 @@ function openEquip(){
 function openChest(id,free){
   const c=CHESTS.find(x=>x.id===id);if(!c)return null;
   SV.fc=SV.fc||{};
-  if(free){if((SV.fc[id]|0)<=0)return null;SV.fc[id]--}else{if(SV.koban<c.cost)return null;SV.koban-=c.cost}
+  if(c.daily){if(SV.dch===today())return null;SV.dch=today()}
+  else if(free){if((SV.fc[id]|0)<=0)return null;SV.fc[id]--}else{if(SV.koban<c.cost)return null;SV.koban-=c.cost}
   let res=null;
-  if(c.cosOnly){const pool=Object.keys(COS).filter(k=>k!=='normal'&&!SV.cos.includes(k));
+  if(c.cosOnly){const all=Object.keys(COS).filter(k=>k!=='normal'&&!SV.cos.includes(k)),rr=all.filter(k=>COS_RARE.includes(k)),pool=c.rare&&rr.length?rr:all;
     if(pool.length){const k=pool[irnd(0,pool.length-1)];SV.cos.push(k);res={cos:k}}else{saveCoins(800);res={allcos:true,coin:800}}
     saveSV();return res}
   if(c.cos&&Math.random()<c.cos){const pool=COS_RARE.filter(k=>!SV.cos.includes(k));if(pool.length){const k=pool[irnd(0,pool.length-1)];SV.cos.push(k);res={cos:k}}}
@@ -1626,9 +1655,11 @@ function openChests(res){
   }
   {const fc=SV.fc||{},fl=CHESTS.filter(c=>(fc[c.id]|0)>0);
    h+=`<h3>🎁 ボスの たからばこ（ただで あけられる）</h3>`+(fl.length?fl.map(c=>`<div class="row on"><div class="ic">${c.ico}</div><div class="gr"><b>${c.name} ×${fc[c.id]}</b><div class="ds">ちゅうボスや ボスを たおして もらった</div></div><button data-fch="${c.id}">あける</button></div>`).join(''):'<p class="small">ちゅうボス（🗃️ ぎん）や ボス（🧰 きん）を たおすと もらえるよ</p>');
+   {const dc=CHESTS.find(c=>c.daily),ok=SV.dch!==today();
+    h+=`<h3>📅 まいにち 1かい ただ！</h3><div class="row ${ok?'on':''}"><div class="ic">${dc.ico}</div><div class="gr"><b>${dc.name}</b><div class="ds">${ok?'きょうは まだ あけていないよ！ ただで あけられる':'きょうは もう あけたよ。あしたまた きてね'}</div></div><button data-dch ${ok?'':'disabled'}>${ok?'ただで あける':'あした'}</button></div>`}
    h+='<h3>💰 小判で あける</h3>'}
-  for(const c of CHESTS){if(c.cosOnly){const left=Object.keys(COS).filter(k=>k!=='normal'&&!SV.cos.includes(k)).length;
-      h+=`<div class="row"><div class="ic">${c.ico}</div><div class="gr"><b>${c.name}</b><div class="ds">あけると かならず コスチューム（サバイバーの みため）が でる！<br>まだ もっていない コスチューム：${left}こ</div></div><button data-ch="${c.id}" ${SV.koban<c.cost?'disabled':''}>💰${c.cost} あける</button></div>`;continue}
+  for(const c of CHESTS){if(c.daily)continue;if(c.cosOnly){const left=Object.keys(COS).filter(k=>k!=='normal'&&!SV.cos.includes(k)).length;
+      h+=`<div class="row"><div class="ic">${c.ico}</div><div class="gr"><b>${c.name}</b><div class="ds">あけると かならず コスチューム（サバイバーの みため）が でる！${c.rare?'<br>✨ めずらしい コスチュームが さきに でる':''}<br>まだ もっていない コスチューム：${left}こ</div></div><button data-ch="${c.id}" ${SV.koban<c.cost?'disabled':''}>💰${c.cost} あける</button></div>`;continue}
     const tot=Object.values(c.w).reduce((a,b)=>a+b,0);
     const odds=RANKS.filter(r=>c.w[r]).map(r=>`${rkb(r)}${Math.round(c.w[r]/tot*1000)/10}%`).join(' ');
     h+=`<div class="row"><div class="ic">${c.ico}</div><div class="gr"><b>${c.name}</b><div class="ds">${odds}${c.cos?'<br>＋ たまに めずらしい コスチューム':''}</div></div><button data-ch="${c.id}" ${SV.koban<c.cost?'disabled':''}>💰${c.cost} あける</button></div>`}
@@ -1636,6 +1667,7 @@ function openChests(res){
   menu(h+back());
   on('[data-ch]',d=>{const r=openChest(d.ch);if(r)openChests(r)});
   on('[data-fch]',d=>{const r=openChest(d.fch,true);if(r)openChests(r)});
+  on('[data-dch]',()=>{const r=openChest('daily');if(r)openChests(r)});
 }
 /* なかま */
 function openAlly(){
@@ -1756,11 +1788,30 @@ function openLevelUp(){
   const owned=Object.keys(g.sk);
   const pool=SKIDS.filter(id=>!g.sk[id]||(g.sk[id].pk|0)<PK_MAX);   // わざは いくつでも おぼえられる
   const evo=Object.keys(SK).filter(id=>SK[id].evo&&!g.sk[id]&&SK[id].evo.every(x=>g.sk[x]&&g.sk[x].lv>=5)).slice(0,1);
-  if(!pool.length&&!evo.length){g.pending=0;g.p.hp=Math.min(g.p.mh,g.p.hp+30);st='play';return}
+  if(!pool.length&&!evo.length){openMaxReward();return}
   for(let i=pool.length-1;i>0;i--){const j=irnd(0,i);[pool[i],pool[j]]=[pool[j],pool[i]]}
   showCards(evo.length?'✨ しんか できるよ！ ✨':'レベルアップ！ Lv '+g.lv,evo.length?'2つの わざが 1つの さいきょうの わざに！':'スキルを 1つ えらんでね',evo.concat(pool).slice(0,3));
 }
 let curChoices=[];
+/* 🎁 おぼえる わざが もう ない ときの レベルアップ ごほうび（3つから 1つ えらぶ） */
+const MAXREW=[
+ {id:'ticket',ico:'🎫',nm:'たからばこ チケット',ds:'🧰 きんの たからばこを 1かい ただで あけられる（ホームの たからばこ で つかう）'},
+ {id:'koban',ico:'💰',nm:'小判 60まい',ds:'小判が 60まい もらえる！'},
+ {id:'chicken',ico:'🍗',nm:'ローストチキン',ds:'たいりょくが ぜんぶ かいふく！ ＋ すこしの あいだ むてき'}];
+function openMaxReward(){const g=G;st='levelup';curChoices=[];
+  $('c-title').textContent='レベルアップ！ Lv '+g.lv;$('c-sub').textContent='わざは ぜんぶ おぼえた！ ごほうびを 1つ えらんでね';
+  const box=$('c-list');box.innerHTML='';
+  for(const R of MAXREW){const b=document.createElement('button');b.className='card';
+    b.innerHTML=`<div class="ico">${R.ico}</div><div class="nm">${R.nm}</div><div class="lv">🎁 ごほうび</div><div class="ds">${R.ds}</div>`;
+    b.addEventListener('click',()=>{if(st!=='levelup'||G!==g)return;
+      if(R.id==='ticket'){SV.fc=SV.fc||{};SV.fc.gold=(SV.fc.gold|0)+1;toast2('🎫 きんの たからばこ チケット ゲット！')}
+      else if(R.id==='koban'){SV.koban+=60;toast2('💰 小判 60まい ゲット！')}
+      else{g.p.hp=g.p.mh;g.p.inv=Math.max(g.p.inv,2);text(g.p.x,g.p.y-40,'🍗 おいしい！ ぜんかいふく','#7dff9a',20)}
+      saveSV();g.pending=Math.max(0,g.pending-1);
+      if(g.pending>0)openLevelUp();else{hideAll();st='play';g.p.inv=Math.max(g.p.inv,.8)}});
+    box.appendChild(b)}
+  $('b-reroll').style.display='none';
+  show('o-cards')}
 /* ---------- ミニゲーム（あそんで コインを もらおう） ---------- */
 let MGT=0;
 function openMini(){
@@ -1838,12 +1889,15 @@ function showCards(title,sub,list){
     const b=document.createElement('button');b.className='card'+(f1>=2&&!s.evo?' f'+f1:'');
     const lvt=s.evo?'✨ しんか！ '+s.evo.map(x=>SK[x].ico).join('＋'):!cur?'あたらしい！ '+FORM_NM[1]+' ●○○':f1>f0?`<span style="color:${FORM_COL[f1]}">⬆️ ${FORM_NM[f1]}に しんか！</span>`:`${FORM_NM[f0]} ${pips(pk0)} → ${pips(pk1)}`;
     const ds=s.evo?s.d[0]:(cur&&nl===cur.lv)?'わざが はやく でるように なる！ つぎで もっと つよく':s.d[nl-1];
-    b.innerHTML=`<div class="ico">${skIco(id,nl)}</div><div class="nm">${skName(id,nl)}</div><div class="lv">${lvt}</div><div class="ds">${ds}</div>${SKFX[id]?`<div class="fx">${SKFX[id]}</div>`:''}`;
+    b.innerHTML=`<div class="ico">${skIco(id,nl)}</div><div class="nm">${skName(id,nl)}</div><div class="lv">${lvt}</div><div class="ds">${ds}</div>${SKFX[id]?`<div class="fx">${SKFX[id]}</div>`:''}${!s.evo&&EVO_OF[id]?`<div class="cb">🔗 ${EVO_OF[id].map(v=>SK[SK[v].evo.find(x=>x!==id)].ico+'→'+SK[v].ico).join(' ')} しんか</div>`:''}`;
     b.addEventListener('click',()=>pick(id));
     box.appendChild(b);
   });
+  const rb=$('b-reroll'),rr=G.reroll|0,canR=!G.starter&&!list.some(id=>SK[id].evo);
+  rb.style.display=canR?'':'none';rb.disabled=rr<=0;rb.textContent=`🎲 えらびなおす（のこり ${rr}かい）`;
   show('o-cards');
 }
+$('b-reroll').addEventListener('click',()=>{if(st!=='levelup'||!G||(G.reroll|0)<=0)return;G.reroll--;curChoices=[];openLevelUp()});
 function pick(id){
   if(st!=='levelup'||!curChoices.includes(id))return;
   curChoices=[];
@@ -1855,6 +1909,7 @@ function pick(id){
 function pause(){if(st!=='play')return;st='pause';joy=null;$('b-quit').textContent=G.mode==='tut'?'チュートリアルを スキップ':'あきらめる（コインは もらえる）';show('o-pause')}
 function resume(){if(st!=='pause')return;hideAll();st='play'}
 $('b-start').addEventListener('click',openMode);
+$('b-combo').addEventListener('click',openCombo);
 $('b-again').addEventListener('click',()=>startRun(G.mode,G.ch));
 $('b-home').addEventListener('click',showTitle);
 $('b-equip').addEventListener('click',()=>{eqTab='me';openEquip()});
