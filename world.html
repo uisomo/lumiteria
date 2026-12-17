@@ -6516,8 +6516,8 @@ function openTNHI(b) {
     <p style="text-align:center">${T.joined ? "🎖️ きみも TNHI の なかま！（てきを たおすと 🪙+5 ボーナス）" : `<button id="tnJoin">🎖️ TNHI に はいる（ただ）</button>`}</p>
     <p style="text-align:center;margin-top:14px"><button data-close>とじる</button></p>`, "tnhi");
   screen.querySelector("[data-close]").onclick = closeMenu;
-  const mb = screen.querySelector("#tnMis"); if (mb) mb.onclick = () => { T.mission = { need:10, got:0 }; save(); toast("🚨 ミッション スタート！ ちずの 👾 てきの アジトへ いこう。TNHI の なかまが いっしょに たたかうよ"); openTNHI(); };
-  const jb = screen.querySelector("#tnJoin"); if (jb) jb.onclick = () => { T.joined = true; save(); toast("🎖️ TNHI に はいった！ いっしょに かげまるを たおそう！"); openTNHI(); };
+  const mb = screen.querySelector("#tnMis"); if (mb) mb.onclick = () => { T.mission = { need:10, got:0 }; save(); toast("🚨 ミッション スタート！ ちずの 👾 てきの アジトへ いこう。TNHI の なかまが いっしょに たたかうよ"); openTNHI(b); };
+  const jb = screen.querySelector("#tnJoin"); if (jb) jb.onclick = () => { T.joined = true; save(); toast("🎖️ TNHI に はいった！ いっしょに かげまるを たおそう！"); openTNHI(b); };
 }
 function tnhiTick(dt) {
   const T = S.tnhi; if (!T || !tnhiM.length) return;
