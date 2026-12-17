@@ -83,6 +83,13 @@
   .overlay.titlebg { align-items:flex-start; }
   .overlay.titlebg > .card { margin-top:auto; margin-bottom:auto; }
   .coins { position:absolute; right:10px; top:6px; display:flex; align-items:center; gap:10px; font-size:34px; font-weight:900; color:#ff5b6b; text-shadow:0 0 14px rgba(255,80,100,.8); }
+  .planmini { position:absolute; right:12px; top:58px; z-index:2; font:900 13px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif; color:#3a2200; text-decoration:none; background:linear-gradient(#ffd36e,#e08a1a); border-radius:999px; padding:4px 10px; box-shadow:0 0 10px rgba(255,190,60,.7); }
+  .planmini:hover { filter:brightness(1.1); }
+  .plandlg { position:fixed; inset:0; z-index:60; display:grid; place-items:center; background:rgba(10,8,30,.55); }
+  .plandlg > div { background:#2a2150; color:#fff; border:3px solid #ffd36e; border-radius:20px; padding:18px 20px; max-width:340px; text-align:center; box-shadow:0 0 30px rgba(255,190,60,.5); }
+  .plandlg h3 { margin:0 0 8px; color:#ffd36e; } .plandlg p { margin:0 0 14px; font-size:14px; }
+  .plandlg a, .plandlg button { display:inline-block; margin:4px; padding:9px 16px; border-radius:999px; border:0; font:900 15px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif; cursor:pointer; text-decoration:none; }
+  .plandlg a { background:linear-gradient(#ffd36e,#e08a1a); color:#3a2200; } .plandlg button { background:#4a3f80; color:#fff; }
   .coins.inl { position:static; justify-content:flex-end; font-size:24px; margin-top:-34px; }
   .coin { width:44px; height:44px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fffbd0, #ffd21f 45%, #d99400); display:grid; place-items:center; font-size:24px; color:#7a4c00; text-shadow:none;
     box-shadow:0 0 18px rgba(255,210,40,.9), inset 0 -4px 0 rgba(0,0,0,.2); animation:coinspin 3s ease-in-out infinite; }
@@ -107,7 +114,7 @@
   .tbtn.up    { --a:#b088ff; --b:#5a26d4; --g:rgba(150,100,255,.85); }
   @keyframes pulse { 0%,100% { box-shadow:0 0 22px var(--g), inset 0 -7px 0 rgba(0,0,0,.25), inset 0 7px 0 rgba(255,255,255,.35); } 50% { box-shadow:0 0 46px var(--g), inset 0 -7px 0 rgba(0,0,0,.25), inset 0 7px 0 rgba(255,255,255,.35); } }
   .tbtn small { display:block; font-size:13px; opacity:.95; margin-top:2px; }
-  @media (max-width:560px) { .tbtns { grid-template-columns:1fr 1fr; } .tbtn.start { grid-column:1 / -1; order:-1; } .coins { font-size:24px; } .coin { width:34px; height:34px; font-size:18px; } }
+  @media (max-width:560px) { .tbtns { grid-template-columns:1fr 1fr; } .tbtn.start { grid-column:1 / -1; order:-1; } .coins { font-size:20px; gap:6px; } .coin { width:30px; height:30px; font-size:16px; } .lvbox { min-width:0; max-width:52%; font-size:12px; } .lvbox b { font-size:18px; } .lvbox small { font-size:10px; } .titlewrap { padding-top:96px; } .planmini { top:44px; font-size:12px; } }
   /* ガチャ */
   .gres { text-align:center; margin:14px auto; padding:18px; border-radius:20px; border:4px solid #777; max-width:300px; background:#1c1838; display:flex; flex-direction:column; align-items:center; gap:4px; }
   .gres .gic { font-size:76px; line-height:1.1; }
@@ -991,6 +998,7 @@ function makeBuild(type) {
   if (type === "airport" || type === "airport2" || type === "dept") return makeExtraBuild(type);
   if (type === "station") return makeStationBuild();
   if (type === "tnhi") return makeTnhiBuild();
+  if (type === "tnhib") return makeTnhiBuild(true);
   if (Object.hasOwn(FUN, type)) return makeFunBuild(type);
   const g = new THREE.Group();
   if (type === "floor") g.add(box(4,.3,4,BM.wood,0,.15,0));
@@ -1347,7 +1355,10 @@ function makeHuman(color, job, girl = false) {
 const body = () => ({ x:0, y:0, z:0, vy:0, face:0, onGround:false, swing:0, actCd:0, hurtT:0, walkT:0, swim:false });
 let hero, friend, mom, momFood, dad;
 const P = body(), F = Object.assign(body(), { task:null, stuck:0, skip:new Set() }), MOM = Object.assign(body(), { tx:0, tz:0, t:0 }), DAD = Object.assign(body(), { tx:0, tz:0, t:0 });
-const ageScale = () => .62 + clamp(S.age-5, -3, 13)/13 * .38;
+const ageScale = () => .62 + clamp(S.age-5, -5, 13)/13 * .38;
+// 👶 0〜1さいは ハイハイ・2さいは よちよち・3さいからは ふつうに あるく
+const babyCrawl = () => !!S && S.age < 2 && !S.kage;
+const ageSpd = () => !S || S.kage ? 1 : S.age < 2 ? .45 : S.age < 3 ? .7 : 1;
 const maxHP = () => 60 + Math.min(S.age, 20)*4 + (S.job === "kenshi" ? 40 : 0) + meta.up.hp*20 + (meta.up.chr||0)*15;
 function animHuman(h, B, moving, sc, dt) {
   h.g.position.set(B.x, B.y, B.z); h.g.rotation.y = B.face; h.g.scale.setScalar(sc);
@@ -1355,6 +1366,16 @@ function animHuman(h, B, moving, sc, dt) {
   h.legL.rotation.x = sw; h.legR.rotation.x = -sw; h.armL.rotation.x = -sw*.8;
   B.swing = Math.max(0, B.swing - dt);
   h.armR.rotation.x = B.swing > 0 ? -Math.sin(B.swing/.3*Math.PI)*2.2 : sw*.8;
+  if (h === hero) {   // 👶 ハイハイ（0〜1さい）・よちよち（2さい）
+    h.g.rotation.order = "YXZ";
+    const cr = babyCrawl() && !B.swim && !inside, tod = !cr && S && S.age < 3 && !S.kage;
+    const tilt = cr ? 1.45 : 0; h.g.rotation.x += (tilt - h.g.rotation.x) * Math.min(1, dt*10);
+    h.g.rotation.z = tod && moving ? Math.sin(B.walkT) * .12 : 0;
+    if (cr) { const cs = moving ? Math.sin(B.walkT*.8)*.45 : 0;
+      h.g.position.y = B.y + .47*sc * Math.min(1, h.g.rotation.x / 1.45);   // からだを よこに して、てと ひざで すすむ
+      h.armL.rotation.x = -h.g.rotation.x + cs; h.armR.rotation.x = B.swing > 0 ? h.armR.rotation.x : -h.g.rotation.x - cs;
+      h.legL.rotation.x = -h.g.rotation.x - cs; h.legR.rotation.x = -h.g.rotation.x + cs; }
+  }
   if (h.kage) {   // 👾 かげまるの うごき：ぴょんぴょん はねて すすむ・こうげきで ふくらむ
     const k = h.kage, tt = performance.now() / 1000;
     k.position.y = .6 + (moving ? Math.abs(Math.sin(B.walkT * .55)) * .45 : Math.sin(tt * 2.5) * .06);
@@ -2872,7 +2893,7 @@ function updateInside(dt) {
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const [fx, fz] = camForward(), rx = -fz, rz = fx;
   const mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
-  const speed = 4 * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (runOn || keys.ShiftLeft ? 1.6 : 1);
+  const speed = 4 * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft ? 1.6 : 1) * ageSpd();
   let nx = P.x + mx*speed*dt, nz = P.z + mz*speed*dt;
   const moving = Math.hypot(mx, mz) > .05;
   if (moving) { const want = Math.atan2(mx, mz); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d*Math.min(1, dt*12); }
@@ -3449,7 +3470,7 @@ function updateHeaven(dt) {
   if (joy) { ix += joy.dx; iz -= joy.dy; }
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const [fx, fz] = camForward(), rx = -fz, rz = fx, mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
-  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (runOn || keys.ShiftLeft ? 1.6 : 1), moving = Math.hypot(mx, mz) > .05;
+  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft ? 1.6 : 1) * ageSpd(), moving = Math.hypot(mx, mz) > .05;
   let nx = P.x + mx*speed*dt, nz = P.z + mz*speed*dt;
   if (moving) { const want = Math.atan2(mx, mz); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d*Math.min(1, dt*12); }
   if (hvCastle) { nx = clamp(nx, CS.x - CS.hw + .6, CS.x + CS.hw - .6); nz = clamp(nz, -CS.hd + .6, CS.hd - .6); }
@@ -4022,7 +4043,7 @@ const CARS = {
   ship:   { name:"ふね",            icon:"🚢", color:0x1f5fbf, price:0,    cost:null,                         speed:28, acc:10, len:9,   w:3.2, h:2.6,  cab:.3,  cz:0,    boat:true, station:true, desc:"⚓ みなと町の ふね。うみを すすんで とおくの しまへ いける" },
   fire:   { name:"しょうぼうしゃ",  icon:"🚒", color:0xe0201a, price:0,    cost:null,                         speed:17, len:6,   w:2.4, h:2.4,  cab:.3,  cz:1.9,  desc:"🚒 しょうぼうしょで かりられる。ほうすいで ひを けせる", station:true },
 };
-const CAR_MAX = 10, KMH = 8, WORLD_R = 640;   // KMH：はやさ → じそく（km/h）。WORLD_R：うみの はて
+const CAR_MAX = 10, KMH = 8, WORLD_R = 800;   // KMH：はやさ → じそく（km/h）。WORLD_R：うみの はて
 let carObjs = [], driving = null, carMsgT = 0, honkT = 0;
 const carGlass = new THREE.MeshStandardMaterial({ color:0xbfe6ff, roughness:.05, transparent:true, opacity:.3, side:THREE.DoubleSide, depthWrite:false });
 function makeCarMesh(kind) {
@@ -4657,7 +4678,7 @@ function update(dt) {
   const il = Math.hypot(ix,iz); if (il > 1) { ix /= il; iz /= il; }
   const [fx,fz] = camForward(), rx = -fz, rz = fx;
   const mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
-  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (runOn || keys.ShiftLeft || (!manualF && keys.ShiftRight) ? 1.6 : 1);
+  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft || (!manualF && keys.ShiftRight) ? 1.6 : 1) * ageSpd();
   const moving = stepBody(P, mx, mz, speed, dt, sc, keys.Space);
   if (santaAuto) santaPilot(dt);
   P.actCd = Math.max(0, P.actCd - dt);
@@ -4796,13 +4817,14 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ====== 🏝️ うみの むこうの しま・⚓ みなとの ふね・🏘️ ほかの まち・🛣️ どうろ ======
-const ISLE = { x:-40, z:430, r:150, name:"🏝️ みなみの しま" };
+const ISLE = { x:-40, z:430, r:200, sx:1.6, name:"🏝️ みなみの しま" };   // 🏝️ よこに ながい おおきな しま（たて 200・よこ 320）
+const isleD = (x, z) => Math.hypot((x - ISLE.x) / ISLE.sx, z - ISLE.z);   // しまの まんなかからの きょり（だえんを まるに なおす）
 function islandH(x, z) {
-  const d = Math.hypot(x - ISLE.x, z - ISLE.z); if (d > ISLE.r + 10) return -20;
+  const d = isleD(x, z); if (d > ISLE.r + 10) return -20;
   return -14 + smooth(ISLE.r + 6, ISLE.r*.84, d) * (16 + (fbm(x*.03 + 7, z*.03 + 3, 3) - .5)*8) + smooth(ISLE.r*.45, 0, d)*5;
 }
 function buildIsland() {   // しまの じめん（せかいの マスの そと）
-  const R = ISLE.r + 12, seg = 150, geo = new THREE.PlaneGeometry(R*2, R*2, seg, seg); geo.rotateX(-Math.PI/2); geo.translate(ISLE.x, 0, ISLE.z);
+  const R = ISLE.r + 12, seg = 170, geo = new THREE.PlaneGeometry(R*2*ISLE.sx, R*2, Math.round(seg*ISLE.sx), seg); geo.rotateX(-Math.PI/2); geo.translate(ISLE.x, 0, ISLE.z);
   const pos = geo.attributes.position, col = new Float32Array(pos.count*3);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), h = Math.max(islandH(x, z), -16); pos.setY(i, h);
     const v = .9 + fbm(x*.15, z*.15, 2)*.2, c = h < -.4 ? COL.wet : h < 1.1 ? COL.sand : h > 9 ? COL.forest : COL.grass; col.set([c[0]*v, c[1]*v, c[2]*v], i*3); }
@@ -4811,7 +4833,7 @@ function buildIsland() {   // しまの じめん（せかいの マスの そ�
 }
 function genIslandObjects(list) {   // しまの 木・いちご・石
   const r = rng(S.seed*11 + 5), removed = new Set(S.removed);
-  for (let i = 0; i < 1100; i++) { const a = r()*6.283, d = Math.sqrt(r())*ISLE.r, x = ISLE.x + Math.cos(a)*d, z = ISLE.z + Math.sin(a)*d, p = r(), s = .8 + r()*.6, rot = r()*6.283, h = islandH(x, z), id = 50000 + i;
+  for (let i = 0; i < 1100; i++) { const a = r()*6.283, d = Math.sqrt(r())*ISLE.r, x = ISLE.x + Math.cos(a)*d*ISLE.sx, z = ISLE.z + Math.sin(a)*d, p = r(), s = .8 + r()*.6, rot = r()*6.283, h = islandH(x, z), id = 50000 + i;
     if (h < 1.4 || removed.has(id) || S.builds.some(b => Math.hypot(b.x-x, b.z-z) < 7) || roadAt(x, z)) continue;
     const kind = p < .16 ? "tree" : p < .22 ? "bush" : p < .25 ? "rock" : null; if (!kind) continue;
     list.push({ id, kind, x, z, s, rot, snowy:false, hp:OBJ_INFO[kind].hp, r:{ tree:.45, rock:.95, bush:.5 }[kind] * s }); }
@@ -4965,6 +4987,8 @@ function migrate() {
   if (!S.air2V) { const n = addAirports2(); if (n) setTimeout(() => toast(`✈️ どこの まちにも ひこうじょうが できたよ！ 🏝️しまにも（+${n}）`), 19000); }
   if (!S.tnhiV) { addTNHI(); setTimeout(() => toast("🛡️ かげまるたちを たおす そしき 「TNHI」の ほんぶが まちに できたよ！ E で はいれる"), 22000); }
   if (!S.bigTown3V) { initNoise(S.seed); const n = growTown3(); S.roadV = 0; S.lairV = 0; if (n) setTimeout(() => toast(`🏙️ うまれた まち と 🏝️みなみの しまが もっと もっと ひろく なったよ！（+${n}けん）`), 17500); }
+  if (!S.bigTown4V) { initNoise(S.seed); const n = growTown4(); S.roadV = 0; S.lairV = 0; if (n) setTimeout(() => toast(`🏙️ うまれた まち と 🏝️みなみの しまが もっと×6 ひろく なったよ！（+${n}けん）`), 24000); }
+  if (!S.tnhiBrV) { const n = addTNHIBranches(); if (n) setTimeout(() => toast(`🛡️ どの まちにも TNHI の しぶが できたよ！（${n}こ・ほんぶは 1つ）`), 26000); }
 }
 function startGame() {
   migrate();
@@ -5071,7 +5095,7 @@ function addKidsVillage() {
 }
 function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true, age = 5, sex = "boy", wname = "", start = true) {
   const seed = (Math.random()*1e9) | 0;
-  S = { v:2, slot, wname: wname || `${name}の せかい`, name, sex, friendName, friendOn, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:clamp(age|0 || 5, 1, 99), hp:0, hunger:0, hw:0, pets:[],
+  S = { v:2, slot, wname: wname || `${name}の せかい`, name, sex, friendName, friendOn, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:clamp(Number.isFinite(+age) ? age|0 : 5, 0, 99), hp:0, hunger:0, hw:0, pets:[],
         inv:{ ...DEF_INV, berry:3, gohan:1 }, tools:{}, removed:[], digs:{}, builds:[], st:{}, mDone:{}, villagers:[], sleep:0, sw:0, tickets:0, mClaims:0, drops:[] };
   if (job === "kikori") S.tools.axe = true;
   if (job === "koufu") S.tools.pick = true;
@@ -5175,7 +5199,7 @@ function showProfile(first, after) {
       <h3>🚻 せいべつ</h3><div class="opts" style="grid-template-columns:1fr 1fr">
         <button class="opt${st.sex === "boy" ? " sel" : ""}" data-psx="boy" style="text-align:center"><span class="ic">👦</span><b>おとこのこ</b></button>
         <button class="opt${st.sex === "girl" ? " sel" : ""}" data-psx="girl" style="text-align:center"><span class="ic">👧</span><b>おんなのこ</b></button></div>
-      <h3>🎂 ねんれい</h3><p style="display:flex;align-items:center;gap:8px;margin:0"><input id="page" type="number" min="1" max="99" value="${esc(String(st.age))}" style="width:110px;font-size:22px;text-align:center"> <b>さい</b></p>
+      <h3>🎂 ねんれい</h3><p style="display:flex;align-items:center;gap:8px;margin:0"><input id="page" type="number" min="0" max="99" value="${esc(String(st.age))}" style="width:110px;font-size:22px;text-align:center"> <b>さい</b></p>
       <h3>🔢 ルミテリア ばんごう</h3><p class="note" style="margin:0"><b style="font-size:18px">${profile?.no || "つくると じどうで きまるよ"}</b><br>ほんものの でんわばんごうの かわりに つかう ゲームの なかだけの ばんごうだよ。じぶんで いれる ひつようは ないよ</p>
       ${err ? `<p class="perr">❗ ${esc(err)}</p>` : ""}
       <p style="display:flex;gap:8px;justify-content:space-between;margin-top:16px">${first ? "<span></span>" : `<button id="pBack">← もどる</button>`}<button id="pSave" class="big">${first ? "つくって はじめる！" : "ほぞん"}</button></p></div>`, !first);
@@ -5187,7 +5211,7 @@ function showProfile(first, after) {
       keep(); const nick = st.nick.trim(), age = parseInt(st.age);
       const bad = profNameProblem(nick); if (bad) return render(bad);
       if (!st.sex) return render("せいべつ（おとこのこ・おんなのこ）を えらんでね");
-      if (!(age >= 1 && age <= 99)) return render("ねんれいを 1〜99で いれてね");
+      if (!(age >= 0 && age <= 99)) return render("ねんれいを 0〜99で いれてね");
       profile = { icon: st.icon, nick, sex: st.sex, age, no: profile?.no || makeGameNo(), made: profile?.made || Date.now() };
       store.set(PROF_KEY, profile);
       if (first) toast(`👤 ${esc(nick)}の プロフィールが できたよ！`);
@@ -5215,7 +5239,7 @@ function showTitle() {
   if (!profile) return showProfile(true, showTitle);
   if (meta.lbLast !== dayKey()) return showLoginBonus();
   titleScreen(`<div class="titlewrap">
-    ${coinHTML()}${lvHTML()}${profChip()}
+    ${coinHTML()}${lvHTML()}<a class="planmini" id="tPlan" href="https://lumiteria-shintoshin-planner.doubleq.chatgpt.site/" target="_blank" rel="noopener noreferrer" title="しんとしん プランナー">🏙️ プランナー</a>${profChip()}
     <h1 class="logo">${LOGO.map(([ch,c,c2,r], i) => `<span style="--c:${c};--c2:${c2};--r:${r}deg;--dl:${(-i*.35).toFixed(2)}s">${ch}</span>`).join("")}</h1>
     <p class="subt">（ぼうけんバージョン）</p>
     <div class="tbtns">
@@ -5223,7 +5247,6 @@ function showTitle() {
       <button class="tbtn start" id="tStart">▶ はじめる</button>
       <button class="tbtn up" id="tUp">⬆️ アップ<br>グレード</button>
       <button class="tbtn chat" id="tChat">💬 チャット<small>ともだちと おはなし</small></button>
-      <a class="tbtn chat" id="tPlan" href="https://lumiteria-shintoshin-planner.doubleq.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:center;--a:#ffd36e;--b:#e08a1a;--g:rgba(255,190,60,.85)">🏙️ しんとしん プランナー<small>ルミテリア 新都心を かぞくで つくろう</small></a>
       <button class="tbtn surv" id="tSurv">⚔️ ルミテリア サバイバー<small>てきを たおして コインを かせごう！</small></button>
       <button class="tbtn help" id="tHelp">❓ そうさの ヘルプ</button>
       <button class="tbtn help" id="tIdea">💡 いけんばこ<small>「こうしてほしい」を おしえてね</small></button>
@@ -5236,6 +5259,17 @@ function showTitle() {
   $("#tChat").onclick = () => openChat();
   $("#tGacha").onclick = () => showGacha(null);
   $("#tUp").onclick = showUpgrade;
+  planNotice();
+}
+// 🏙️ しんとしん プランナーの おしらせ（この たんまつで 1かいだけ）
+function planNotice() {
+  const K = "lumi-plan-notice";
+  try { if (localStorage.getItem(K)) return; localStorage.setItem(K, "1"); } catch (e) { return; }
+  const d = document.createElement("div"); d.className = "plandlg";
+  d.innerHTML = `<div><h3>🏙️ しんとしん プランナーが できたよ！</h3><p>ルミテリアの 新都心を かぞくで つくろう</p><a href="https://lumiteria-shintoshin-planner.doubleq.chatgpt.site/" target="_blank" rel="noopener noreferrer" data-go>🏙️ ひらく</a><button data-x>とじる</button></div>`;
+  d.querySelector("[data-go]").onclick = () => d.remove(); d.querySelector("[data-x]").onclick = () => d.remove();
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
 }
 function pullGacha(m) {
   const free = m.free && Date.now() >= (meta.freeAt || 0);
@@ -5372,7 +5406,7 @@ function showCreate(slot) {
   const render = () => {
     const wname = screen.querySelector("#wnm")?.value ?? "", name = screen.querySelector("#nm")?.value ?? "ぼうけんしゃ", fname = screen.querySelector("#fnm")?.value ?? "ともだち";
     if (wname.trim()) st.err = "";
-    { const ag = screen.querySelector("#ag"); if (ag) st.age = clamp(parseInt(ag.value) || 5, 1, 99); }
+    { const ag = screen.querySelector("#ag"); if (ag) { const v = parseInt(ag.value); st.age = clamp(Number.isFinite(v) ? v : 5, 0, 99); } }
     screen.innerHTML = sparkles() + `<div class="card"><h2>✨ あたらしい せかい</h2>
       <h3>🌍 せかいの なまえ <small style="color:#c0392b">（かならず つけてね）</small></h3><input id="wnm" type="text" maxlength="16" placeholder="れい：にじいろ ワールド" value="${esc(wname)}">
       ${st.err ? `<p class="perr">❗ ${esc(st.err)}</p>` : ""}
@@ -5380,7 +5414,7 @@ function showCreate(slot) {
       <h3>🚻 おとこのこ・おんなのこ</h3><div class="opts">
         <button class="opt${st.sex === "boy" ? " sel" : ""}" data-sx="boy"><span class="ic">👦</span><b>おとこのこ</b></button>
         <button class="opt${st.sex === "girl" ? " sel" : ""}" data-sx="girl"><span class="ic">👧</span><b>おんなのこ</b></button></div>
-      <h3>🎂 なんさいから はじめる？</h3><p style="display:flex;align-items:center;gap:8px"><input id="ag" type="number" min="1" max="99" value="${st.age}" style="width:110px;font-size:22px;text-align:center"> <b>さい</b><small style="opacity:.8">（1〜99さい）</small></p>
+      <h3>🎂 なんさいから はじめる？</h3><p style="display:flex;align-items:center;gap:8px"><input id="ag" type="number" min="0" max="99" value="${st.age}" style="width:110px;font-size:22px;text-align:center"> <b>さい</b><small style="opacity:.8">（0〜99さい・0〜1さいは 👶ハイハイ）</small></p>
       <h3>🤝 ともだち</h3><div class="opts">
         <button class="opt${st.friend ? " sel" : ""}" data-fo="1"><span class="ic">🤝</span><b>いっしょ</b><small>たたかったり ざいりょうを あつめてくれる</small></button>
         <button class="opt${!st.friend ? " sel" : ""}" data-fo="0"><span class="ic">🚶</span><b>なし</b><small>ひとりで ぼうけん。あとから <kbd>9</kbd> で よべる</small></button></div>
@@ -5404,7 +5438,7 @@ function showCreate(slot) {
       const wn = screen.querySelector("#wnm").value.trim();
       if (!wn) { st.err = "せかいの なまえを つけないと せかいは つくれないよ"; render(); screen.querySelector("#wnm").focus(); screen.querySelector("#wnm").scrollIntoView({ block:"center" }); return toast("🌍 せかいの なまえを つけてね！"); }
       const n = screen.querySelector("#nm").value.trim() || "ぼうけんしゃ", fn = screen.querySelector("#fnm").value.trim() || "ともだち";
-      st.age = clamp(parseInt(screen.querySelector("#ag").value) || 5, 1, 99);
+      { const v = parseInt(screen.querySelector("#ag").value); st.age = clamp(Number.isFinite(v) ? v : 5, 0, 99); }
       screen.innerHTML = `<div class="card"><h2>せかいを つくっています…</h2></div>`;
       setTimeout(() => { createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend, st.age, st.sex, wn, false); showMade(slot); }, 50); };
   };
@@ -5515,7 +5549,7 @@ function funSpot(cx, cz, rMin, rMax, fr) {   // すこし でこぼこでも い
   let best = null, bs = 1e9;
   for (let k = 0; k < 400; k++) {
     const a = (k * 2.399) % 6.283, r = rMin + (rMax - rMin) * ((k * .618) % 1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-    if (Math.abs(x) > HALF - fr - 4 || Math.abs(z) > HALF - fr - 4) { if (!(Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r - fr)) continue; }
+    if (Math.abs(x) > HALF - fr - 4 || Math.abs(z) > HALF - fr - 4) { if (!(isleD(x, z) < ISLE.r - fr)) continue; }
     let lo = 1e9, hi = -1e9; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const h = baseH(x + i * fr / 2, z + j * fr / 2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (lo < 1.1 || hi - lo > 7) continue;
     if (S.builds.some(b => Math.hypot(b.x - x, b.z - z) < (BUILDS[b.type]?.clear || 2) + fr + 1)) continue;
@@ -5608,12 +5642,12 @@ ANIMALS.dragon = { name:"ドラゴン", icon:"🐉", need:99, fight:40, rare:tru
 // ---------- 🏙️ まちの さく（かげまるたちは はいれない）・がいとう・よるの あかり ----------
 let townZones = [], extraCols = [], fenceObjs = [], lampBulbs = null, townGlow = 0, townGlowT = 0;
 function calcTownZones() {
-  const big = !!S.bigTown2V, big3 = !!S.bigTown3V, z = [{ x:S.spawn.x, z:S.spawn.z - 6, r: big3 ? 240 : big ? 196 : 128, n:"main" }];
+  const big = !!S.bigTown2V, big3 = !!S.bigTown3V, big4 = !!S.bigTown4V, z = [{ x:S.spawn.x, z:S.spawn.z - 6, r: big4 ? 288 : big3 ? 240 : big ? 196 : 128, n:"main" }];
   for (const b of S.builds) {
     if (b.type === "fountain" && b.label) {
       if (b.label.includes("みなと")) continue;
       if (Math.hypot(b.x - S.spawn.x, b.z - S.spawn.z) < 70) continue;
-      z.push({ x:b.x, z:b.z, r: b.label.startsWith("🧒") ? 46 : b.label === ISLE.name ? (big3 ? 140 : big ? 80 : 40) : (big ? 86 : 56) });
+      z.push({ x:b.x, z:b.z, r: b.label.startsWith("🧒") ? 46 : b.label === ISLE.name ? (big4 ? 185 : big3 ? 140 : big ? 80 : 40) : (big ? 86 : 56) });
     }
     if (b.type === "xtree" && b.label) z.push({ x:b.x, z:b.z, r:28 });
     if (b.type === "airport") z.push({ x:b.x, z:b.z - 6, r:40, nofence:true });
@@ -5631,7 +5665,7 @@ function buildFences() {
     const n = Math.round(t.r * 6.283 / 3.2); let prev = null;
     for (let i = 0; i <= n; i++) {
       const a = i / n * 6.283, x = t.x + Math.cos(a) * t.r, z = t.z + Math.sin(a) * t.r;
-      if (Math.abs(x) > HALF - 2 && !(Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r)) { prev = null; continue; }
+      if (Math.abs(x) > HALF - 2 && !(isleD(x, z) < ISLE.r)) { prev = null; continue; }
       if (blocked(x, z)) { prev = null; continue; }   // みち（もん）・たてもの・みずの ところは あける
       const y = groundAt(x, z); posts.push([x, y, z]);
       if (prev) rails.push([prev, [x, y, z]]);
@@ -5802,7 +5836,7 @@ function facilityNear() {
 function openFacility(b) {
   const B = BUILDS[b.type];
   if (B.kind === "airport" || B.kind === "school" || B.kind === "station") return enterHouse(b);
-  if (B.kind === "tnhi") return openTNHI();
+  if (B.kind === "tnhi") return openTNHI(b);
   if (Object.hasOwn(FUN, B.kind)) return openFun(b);
   toast(`🚪 ${B.icon} ${B.name}の なかに はいった`);
   ({ store:() => b.type === "shop" ? openShop() : openSuper(b.type === "mall"), workshop:openWorkshop, post:openPost, pharmacy:openPharmacy, hospital:openHospital, dentist:openDentist, cardealer:openCarShop, firestation:openFireStation, dept:openDept })[B.kind]();
@@ -6215,6 +6249,7 @@ Object.assign(BUILDS, {
   tnhi:    { kind:"tnhi", name:"TNHI ほんぶ", icon:"🛡️", cost:{}, fixed:true, dist:12, clear:9, desc:"かげまるたちを たおす そしき TNHI の ほんぶ" },
 });
 BUILDS.airport2 = { ...BUILDS.airport, dist:16, clear:13 };
+BUILDS.tnhib = { ...BUILDS.tnhi, name:"TNHI しぶ", dist:9, clear:7, desc:"TNHI の しぶ。ここからも アジトへ しゅつどう するよ" };
 Object.assign(ITEMS, { station:["🚉","えき（たてもの）"], tnhi:["🛡️","TNHI ほんぶ（たてもの）"], airport2:["✈️","ひこうじょう（たてもの）"] });
 INTERIOR.station = 1; INTERIOR.airport2 = 1;
 
@@ -6222,7 +6257,7 @@ INTERIOR.station = 1; INTERIOR.airport2 = 1;
 function spotNear(cx, cz, rMin, rMax, fr, flat = 3) {
   for (let k = 0; k < 260; k++) {
     const a = (k * 2.399) % 6.283, r = rMin + (rMax - rMin) * ((k * .37) % 1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-    const isle = Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r - fr;
+    const isle = isleD(x, z) < ISLE.r - fr;
     if (!isle && (Math.abs(x) > HALF - fr - 4 || Math.abs(z) > HALF - fr - 4)) continue;
     let lo = 1e9, hi = -1e9; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const h = baseH(x + i * fr / 2, z + j * fr / 2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (lo < 1.3 || hi - lo > flat) continue;
@@ -6251,6 +6286,26 @@ function growTown3() {
   ring(S.spawn.x, S.spawn.z - 6, [[206, 30], [228, 34]], null, nm);
   if (S.isleV) ring(ISLE.x, ISLE.z, [[88, 20], [104, 24], [118, 28]], "isle", i => `${["マリン","ナミ","カイ","サンゴ","ウミ","ソラ","ルカ","ミナ"][i % 8]}（しま）`);
   S.bigTown3V = 1; return n;
+}
+
+// ---------- 🏙️ うまれた まち と 🏝️ みなみの しまを もっと×6 ひろく ----------
+function growTown4() {
+  let n = 0;
+  const ring = (cx, cz, rings, town, nameOf, sx = 1, off = 0) => rings.forEach(([r, cnt], k) => { for (let i = 0; i < cnt; i++) {
+    const a = i / cnt * 6.283 + k * .71 + off, t = TOWN2[(i + k * 7 + 3) % TOWN2.length], b = putBuild(t, cx + Math.cos(a) * r * sx, cz + Math.sin(a) * r); if (!b) continue; n++;
+    if (t === "house") S.villagers.push({ name:nameOf(S.villagers.length), hx:b.x, hz:b.z, gift:0, ...(town ? { town } : {}) }); } });
+  const nm = i => VNAMES[(i + S.seed % 7) % VNAMES.length];
+  // うまれた まち：あいだの わ と、うみの ちかくまで
+  ring(S.spawn.x, S.spawn.z - 6, [[46, 10], [71, 14], [97, 18], [133, 22], [158, 26], [182, 30], [194, 32], [217, 36]], null, nm, 1, .13);
+  ring(S.spawn.x, S.spawn.z - 6, [[240, 40], [252, 42], [264, 44], [276, 46]], null, nm, 1, .37);
+  // 🏝️ しま：よこに ながい しま ぜんたいに
+  if (S.isleV) ring(ISLE.x, ISLE.z, [[60, 16], [80, 20], [96, 22], [130, 30], [145, 34], [160, 38], [172, 40]], "isle",
+    i => `${["マリン","ナミ","カイ","サンゴ","ウミ","ソラ","ルカ","ミナ","アオ","シオ"][i % 10]}（しま）`, ISLE.sx, .2);
+  // 🏝️ しまにも かならず ひこうじょう
+  if (S.isleV && !S.builds.some(b => (b.type === "airport" || b.type === "airport2") && isleD(b.x, b.z) < ISLE.r)) {
+    const p = spotNear(ISLE.x, ISLE.z, 40, 170, 13, 4) || spotNear(ISLE.x + 120, ISLE.z, 10, 160, 12, 6);
+    if (p) putBuild("airport2", p.x, p.z, { label:`✈️ みなみの しまの ひこうじょう`, aTown:"みなみの しま" }); }
+  S.bigTown4V = 1; return n;
 }
 
 // ---------- ✈️ どこの まちにも ひこうじょう ----------
@@ -6329,7 +6384,7 @@ function makeSeaMesh(kind) {
 function buildSea() {
   for (const f of seaFolk) scene.remove(f.g); seaFolk = [];
   const r = rng(S.seed * 31 + 9);
-  const spot = () => { for (let k = 0; k < 80; k++) { const a = r() * 6.283, d = 190 + r() * 430, x = Math.cos(a) * d, z = Math.sin(a) * d;
+  const spot = () => { for (let k = 0; k < 80; k++) { const a = r() * 6.283, d = 190 + r() * 580, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > WORLD_R - 30) continue;
       if ([[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]].every(([i, j]) => baseH(x + i, z + j) < -3.5)) return { x, z }; } return null; };
   for (const [kind, n] of Object.entries(SEA_N)) for (let i = 0; i < n; i++) {
@@ -6387,6 +6442,20 @@ function addTNHI() {
   S.tnhi ??= { members:TNHI_NAMES.map(n => ({ n, kage:false, kills:0 })), kills:0, missions:0, log:[], mT:120, joined:false, mission:null };
   S.tnhiV = 1;
 }
+const tnhiBranches = () => S.builds.filter(b => b.type === "tnhib");
+function addTNHIBranches() {   // 🛡️ ほんぶは 1つ・しぶは どの まちにも たくさん
+  initNoise(S.seed); let n = 0;
+  for (const c of townCenters()) {
+    const isle = isleD(c.x, c.z) < ISLE.r, want = c.main ? 6 : isle ? 4 : 3;
+    let have = S.builds.filter(b => b.type === "tnhib" && b.town === c.n).length;
+    for (let k = 0; k < 60 && have < want; k++) {
+      const p = spotNear(c.x + (k % 5) * 7 - 14, c.z + ((k * 3) % 5) * 7 - 14, c.main ? 30 : 12, c.main ? 120 : isle ? 170 : 60 + k * 2, 7, 4); if (!p) continue;
+      if (S.builds.some(b => (b.type === "tnhib" || b.type === "tnhi") && Math.hypot(b.x - p.x, b.z - p.z) < 28)) continue;
+      if (putBuild("tnhib", p.x, p.z, { label:`🛡️ TNHI しぶ`, town:c.n })) { have++; n++; }
+    }
+  }
+  S.tnhiBrV = 1; return n;
+}
 function makeTnhiMesh(d) {
   if (d.kage) {
     const g = new THREE.Group(), k = new THREE.Group(), b = new THREE.Mesh(EGEO.body, EMAT.body); b.scale.y = .85; k.add(b);
@@ -6419,7 +6488,8 @@ function tnhiMission() {
   if (!ok.length) return; const d = pickOne(ok), r = Math.random(); T.missions++;
   if (r < .6) { const k = R(3, 12); d.kills += k; T.kills += k;
     let rm = Math.min(k, 6); for (const e of [...enemies]) if (e.lair && rm-- > 0) killEnemy(e, false);
-    return tnhiNews(`📰 TNHI の ${d.n}が 👾てきの アジトで かげまるを ${k}ひき たおした！`); }
+    const bs = tnhiBranches(), from = bs.length && Math.random() < .6 ? `${pickOne(bs).town || ""}の しぶから ` : "";
+    return tnhiNews(`📰 TNHI の ${d.n}が ${from}👾てきの アジトへ しゅつどう！ かげまるを ${k}ひき たおした！`); }
   if (r < .82 && ok.length > 1) { d.kage = true; tnhiRemesh(d); return tnhiNews(`📰 TNHI の ${d.n}が アジトで 👾かげまるに されちゃった… ほんぶの ちかくに いるよ`); }
   tnhiNews(`📰 TNHI の ${d.n}が アジトの パトロールから ぶじに かえってきた！`);
 }
@@ -6434,10 +6504,10 @@ function tnhiKill(e) {
 function tnhiRescueNear() { if (S.kage || inside) return null; for (const m of tnhiM) if (m.d.kage && m.h.g.visible && Math.hypot(m.B.x - P.x, m.B.z - P.z) < 2.8) return m; return null; }
 function tnhiRescue(m) { m.d.kage = false; tnhiRemesh(m.d); bits(m.B.x, m.B.y + 1, m.B.z, 0xffe066, 16); addXP(30); cnt("tnhihelp");
   toast(`✨ TNHI の ${m.d.n}を たすけた！ もとの すがたに もどったよ<br>${m.d.n}「ありがとう！ たすかったよ！」`); save(); }
-function openTNHI() {
+function openTNHI(b) {
   const T = S.tnhi; if (!T) return toast("🛡️ TNHI ほんぶ");
-  const ms = T.mission;
-  openMenu(`<h2>🛡️ TNHI ほんぶ</h2><p class="note">TNHI（ティーエヌエイチアイ）は 👾かげまるたちを たおす そしき だよ。まちを パトロールして、ときどき てきの アジトにも いくんだ。</p>
+  const ms = T.mission, br = b?.type === "tnhib";
+  openMenu(`<h2>🛡️ TNHI ${br ? `しぶ${b.town ? `（${esc(b.town)}）` : ""}` : "ほんぶ"}</h2>${br ? `<p class="note">ここは TNHI の しぶ。ほんぶは ${esc(HOMES[S.home].name)}に 1つだけ あるよ。しぶは ぜんぶで ${tnhiBranches().length}こ！</p>` : ""}<p class="note">TNHI（ティーエヌエイチアイ）は 👾かげまるたちを たおす そしき だよ。まちを パトロールして、ときどき てきの アジトにも いくんだ。</p>
     <div class="opts">${T.members.map(d => `<div class="opt"><span class="ic">${d.kage ? "👾" : "🛡️"}</span><b>${esc(d.n)}</b><small>${d.kage ? "アジトで かげまるに されちゃった…（ちかくで ✊ を おすと たすけられる）" : `げんき！ たおした かず：${d.kills}`}</small></div>`).join("")}</div>
     <p class="stat">🏆 TNHI ぜんぶで たおした かず：<b>${T.kills}</b>　🚨 アジトへ いった かいすう：<b>${T.missions}</b></p>
     <h3>📰 TNHI ニュース</h3><div class="note">${T.log.length ? T.log.map(l => `・${l.t}`).join("<br>") : "まだ ニュースは ないよ"}</div>
@@ -6520,7 +6590,16 @@ function makeStationBuild() {
   const lb = labelSprite("🚉 えき（E で はいる）", "#ffffff"); lb.scale.set(5, 1.2, 1); lb.position.set(0, 7.2, 4.6); g.add(lb);
   return g;
 }
-function makeTnhiBuild() {
+function makeTnhiBuild(br) {
+  if (br) {   // 🛡️ TNHI しぶ（ちいさめ）
+    const g = new THREE.Group(), navy = Lam(0x1d2b64), y = Lam(0xffd400);
+    g.add(box(8, 4.5, 6, navy, 0, 2.25, 0)); g.add(box(8.4, .4, 6.4, y, 0, 4.6, 0, false));
+    g.add(box(2.4, 2.8, .3, BM.glow, 0, 1.4, 3.05, false)); for (const x of [-2.8, 2.8]) g.add(box(1.6, 1.2, .2, GLASS, x, 3, 3.05, false));
+    g.add(cyl(.1, 4, BM.metal2, 3.4, 6.6, -2, false)); g.add(box(1.4, .9, .08, y, 4.1, 8, -2, false));
+    const lb = labelSprite("🛡️ TNHI しぶ（E で はいる）", "#bfe0ff"); lb.scale.set(4.6, 1.1, 1); lb.position.set(0, 6.2, 3.1); g.add(lb);
+    const em = emojiSprite("🛡️", 2); em.position.set(0, 3.4, 3.15); g.add(em);
+    return g;
+  }
   const g = new THREE.Group(), navy = Lam(0x1d2b64), y = Lam(0xffd400);
   g.add(box(13, 6.5, 9, navy, 0, 3.25, 0)); g.add(box(13.4, .5, 9.4, y, 0, 6.6, 0, false));
   g.add(box(3, 3.2, .3, BM.glow, 0, 1.6, 4.55, false)); for (const x of [-4.5, 4.5]) g.add(box(2.4, 1.6, .2, GLASS, x, 4, 4.55, false));
@@ -6682,7 +6761,7 @@ function endTrainRide() {
   toast(`🚉 ${esc(b.stName || "")}えき に ついた！`); save();
 }
 
-window.__dbg = { get S() { return S; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
+window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
 window.__dbg.ex = { get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
 </script>
