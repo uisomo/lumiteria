@@ -6240,13 +6240,14 @@ async function openRoom(id) {
   screen.querySelector("[data-back]").onclick = () => openChat(); screen.querySelector("[data-close]").onclick = chatDone;
   await draw(); chatIv = setInterval(draw, 3000);
 }
-setInterval(async () => {   // 📨 しんせい・あたらしい メッセージを おしらせ
-  if (!running || chatOK === false || !profile?.no || menuKind === "chat") return;
+async function chatPing() {   // 📨 しんせい・あたらしい メッセージを おしらせ（ゲームを ひらいた だけで ばんごうも サーバーに とうろく される）
+  if ((!running && !LUMI_CHAT_URL) || chatOK === false || !profile?.no || menuKind === "chat") return;
   try { const d = await chatCall({ op:"hello" });
     if (d.incoming.length > chatIn) toast("📨 ともだち しんせいが きたよ！（タイトルの 💬チャット で みてね）"); chatIn = d.incoming.length;
     for (const r of d.rooms) { if (chatSeen[r.id] == null) chatSeen[r.id] = r.count; else if (r.count > chatSeen[r.id] && r.last && r.last.from !== profile.no) { toast(`💬 ${esc(r.name)}：${esc(r.last.t).slice(0, 30)}`); chatSeen[r.id] = r.count; } }
   } catch (e) { chatOK = false; }
-}, 20000);
+}
+setInterval(chatPing, 20000); setTimeout(chatPing, 2500);
 
 // =====================================================================
 // ✨ ついか２：👕コスチュームばこ・🐋うみの いきもの・😇てんごくへ いく むらの ひと・
