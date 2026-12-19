@@ -77,8 +77,8 @@ def chat_op(j):
         res = {"ok": True}
         if op == "request":
             to = str(j.get("to", "")).strip().upper()
-            if not NO_RE.match(to) or to not in c["users"]:
-                return 200, {"ok": False, "err": "その ばんごうの ひとは みつからなかったよ（あいても ルミテリアで チャットを ひらいてね）"}
+            if not NO_RE.match(to):
+                return 200, {"ok": False, "err": "ばんごうは LM-0000-0000 の かたちで いれてね"}
             if to == me:
                 return 200, {"ok": False, "err": "じぶんの ばんごうだよ"}
             if pair(me, to) in c["friends"]:
@@ -124,7 +124,7 @@ def chat_op(j):
             chat_save(c)
         elif "seen" in u:
             chat_save(c)
-        nick = lambda n: {"no": n, "nick": c["users"].get(n, {}).get("nick", "？"), "icon": c["users"].get(n, {}).get("icon", "🙂")}
+        nick = lambda n: {"no": n, "nick": c["users"].get(n, {}).get("nick", "まだ チャットを ひらいていない ひと"), "icon": c["users"].get(n, {}).get("icon", "🙂")}
         res["friends"] = [nick(f) for f in friends(me)]
         res["incoming"] = [dict(r, **{"who": nick(r["from"])}) for r in c["reqs"] if r["to"] == me and r["st"] == "wait"]
         res["outgoing"] = [dict(r, **{"who": nick(r["to"])}) for r in c["reqs"] if r["from"] == me and r["st"] == "wait"]

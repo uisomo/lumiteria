@@ -6178,111 +6178,20 @@ function sitPose() { if (!hero || !useT) return; hero.legL.rotation.x = hero.leg
 
 // ---------- 💬 チャット（ルミテリア ばんごうで ともだち しんせい → OK で チャット・グループも） ----------
 let chatRoom = null, chatIv = null, chatSeen = {}, chatPollT = 25, chatOK = null, chatIn = 0;
-// 🔥 Firebase の せってい（Firebase コンソール → プロジェクトの せってい → マイアプリ → firebaseConfig を ここに はる）。
-//    null の ままなら まえと おなじ パソコンの サーバー（serve.py の /chat）を つかう
-const LUMI_FIREBASE = null;
-const FBV = "10.12.2";
-let fb = null;
-async function fbInit() {
-  if (fb) return fb;
-  const [app, auth, fs] = await Promise.all(["app", "auth", "firestore"].map(m => import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}.js`)));
-  const a = app.initializeApp(LUMI_FIREBASE, "lumi-chat");
-  const au = auth.getAuth(a);
-  if (!au.currentUser) await auth.signInAnonymously(au);
-  fb = { fs, db: fs.getFirestore(a), uid: au.currentUser.uid, who: {}, msgs: {}, claimed: "" };
-  return fb;
-}
-const fbClean = (t, n) => String(t || "").replace(/</g, "＜").replace(/>/g, "＞").trim().slice(0, n);
-async function fbWho(no) {   // ばんごう → { no, nick, icon, uid }（1ぷん おぼえておく）
-  const c = fb.who[no]; if (c && Date.now() - c.t < 60000) return c.v;
-  const d = await fb.fs.getDoc(fb.fs.doc(fb.db, "users", no));
-  const v = d.exists() ? { no, nick: d.data().nick || "？", icon: d.data().icon || "🙂", uid: d.data().uid } : null;
-  fb.who[no] = { t: Date.now(), v }; return v;
-}
-async function fbChat(body) {   // serve.py の chat_op と おなじ こたえを かえす
-  const { fs, db, uid } = await fbInit(), me = profile.no, R = { ok: true };
-  const { doc, getDoc, getDocs, setDoc, updateDoc, addDoc, collection, query, where, orderBy, limit, increment } = fs;
-  const nick = fbClean(profile.nick, 10) || "？", icon = fbClean(profile.icon, 8) || "🙂";
-  if (fb.claimed !== me + nick + icon) {   // じぶんの ばんごうを とうろく（ほかの たんまつの ばんごうなら つかえない）
-    const u = await getDoc(doc(db, "users", me));
-    if (u.exists() && u.data().uid !== uid) return { ok: false, err: "この ばんごうは ほかの たんまつで つかわれているよ", friends: [], incoming: [], outgoing: [], rooms: [] };
-    await setDoc(doc(db, "users", me), { uid, nick, icon });
-    fb.claimed = me + nick + icon; delete fb.who[me];
-  }
-  const reqsOf = async f => (await getDocs(query(collection(db, "reqs"), where(f, "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const pairRoom = (a, b) => "d_" + [a, b].sort().join("_");
-  const fail = err => ({ ok: false, err });
-  let [mine, toMe] = await Promise.all([reqsOf("fromUid"), reqsOf("toUid")]);
-  const friendOf = no => [...mine, ...toMe].find(r => r.st === "ok" && (r.from === no || r.to === no));
-  const openPair = async (r) => {   // ともだち 2にんの へや（なければ つくる）
-    const other = r.from === me ? r.to : r.from, id = pairRoom(me, other);
-    const g = await getDoc(doc(db, "rooms", id));
-    if (!g.exists()) await setDoc(doc(db, "rooms", id), { group: false, name: "", nos: [me, other].sort(), members: [r.fromUid, r.toUid], count: 0, last: null, at: Date.now() });
-    return id;
-  };
-  const op = body.op;
-  if (op === "request") {
-    const to = String(body.to || "").trim().toUpperCase();
-    if (to === me) return fail("じぶんの ばんごうだよ");
-    const w = await fbWho(to);
-    if (!w) return fail("その ばんごうの ひとは みつからなかったよ（あいても ルミテリアで チャットを ひらいてね）");
-    if (friendOf(to)) return fail("もう ともだちだよ");
-    if (mine.some(r => r.to === to && r.st === "wait")) return fail("もう しんせい してあるよ。OK を まってね");
-    await setDoc(doc(db, "reqs", me + "_" + to), { from: me, to, fromUid: uid, toUid: w.uid, st: "wait", at: Date.now() });
-  } else if (op === "answer") {
-    const r = toMe.find(x => x.id === body.id && x.st === "wait");
-    if (!r) return fail("しんせいが みつからないよ");
-    await updateDoc(doc(db, "reqs", r.id), { st: body.yes ? "ok" : "no" }); r.st = body.yes ? "ok" : "no";
-    if (body.yes) R.room = await openPair(r);
-  } else if (op === "open") {
-    const r = friendOf(String(body.to || ""));
-    if (!r) return fail("ともだちに なってから チャットできるよ");
-    R.room = await openPair(r);
-  } else if (op === "group") {
-    const mem = (body.members || []).map(friendOf).filter(Boolean);
-    if (mem.length < 2) return fail("グループには ともだちを 2にん いじょう えらんでね");
-    const nos = [me, ...mem.map(r => r.from === me ? r.to : r.from)], uids = [uid, ...mem.map(r => r.fromUid === uid ? r.toUid : r.fromUid)];
-    R.room = (await addDoc(collection(db, "rooms"), { group: true, name: fbClean(body.name, 16) || "グループ", nos, members: uids, count: 0, last: null, at: Date.now() })).id;
-  } else if (op === "send") {
-    const t = fbClean(body.text, 200); if (!t) return fail("おくれなかったよ");
-    const at = Date.now();
-    await addDoc(collection(db, "rooms", body.room, "msgs"), { from: me, uid, t, at });
-    await updateDoc(doc(db, "rooms", body.room), { count: increment(1), last: { from: me, t, at }, at });
-  } else if (op === "leave") {
-    const g = await getDoc(doc(db, "rooms", body.room));
-    if (g.exists() && g.data().group) await updateDoc(doc(db, "rooms", body.room), { members: g.data().members.filter(x => x !== uid), nos: g.data().nos.filter(x => x !== me) });
-  }
-  if (op !== "hello") [mine, toMe] = await Promise.all([reqsOf("fromUid"), reqsOf("toUid")]);
-  const card = async no => { const w = await fbWho(no); return { no, nick: w?.nick || "？", icon: w?.icon || "🙂" }; };
-  const okNos = [...new Set([...mine, ...toMe].filter(r => r.st === "ok").map(r => r.from === me ? r.to : r.from))];
-  R.friends = await Promise.all(okNos.map(card));
-  R.incoming = await Promise.all(toMe.filter(r => r.st === "wait").map(async r => ({ ...r, who: await card(r.from) })));
-  R.outgoing = await Promise.all(mine.filter(r => r.st === "wait").map(async r => ({ ...r, who: await card(r.to) })));
-  const rooms = (await getDocs(query(collection(db, "rooms"), where("members", "array-contains", uid)))).docs;
-  R.rooms = await Promise.all(rooms.map(async d => { const r = d.data(), others = await Promise.all(r.nos.filter(n => n !== me).map(card));
-    return { id: d.id, group: !!r.group, name: r.name || others[0]?.nick || "？", members: others, count: r.count || 0, last: r.last || null }; }));
-  R.rooms.sort((a, b) => (b.last?.at || 0) - (a.last?.at || 0));
-  const room = body.room && R.rooms.find(r => r.id === body.room);
-  if (room) {   // メッセージは あたらしい ぶんだけ よむ（よみこみ かいすうを へらす）
-    const c = fb.msgs[room.id] ||= { list: [], count: -1 };
-    if (c.count !== room.count) {
-      const col = collection(db, "rooms", room.id, "msgs"), lastAt = c.list.at(-1)?.at;
-      const q = lastAt ? query(col, where("at", ">", lastAt), orderBy("at")) : query(col, orderBy("at", "desc"), limit(80));
-      const got = (await getDocs(q)).docs.map(d => d.data()).sort((a, b) => a.at - b.at);
-      c.list = [...c.list, ...got].slice(-80); c.count = room.count;
-    }
-    R.msgs = await Promise.all(c.list.map(async m => { const w = await card(m.from); return { ...m, nick: w.nick, icon: w.icon, me: m.from === me }; }));
-  }
-  return R;
+// 💬 チャットの サーバー（Cloudflare Worker・chat-worker/）。null なら パソコンの サーバー（serve.py の /chat）を つかう
+const LUMI_CHAT_URL = "https://lumiteria-chat.lumiteria.workers.dev/chat";
+function chatKey() {   // この たんまつの かぎ（ばんごうの なりすましを ふせぐ。セーブにも はいる）
+  let k = store.get("lumi-chatkey");
+  if (!k) { k = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); store.set("lumi-chatkey", k); }
+  return k;
 }
 async function chatCall(body) {
   if (!profile?.no) throw new Error("noprof");
-  if (LUMI_FIREBASE) { const d = await fbChat(body); chatOK = true; return d; }
-  const r = await fetch("/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ me:profile.no, nick:profile.nick, icon:profile.icon, ...body }) });
+  const r = await fetch(LUMI_CHAT_URL || "/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ me:profile.no, nick:profile.nick, icon:profile.icon, key:chatKey(), ...body }) });
   if (!r.ok) throw new Error("http"); chatOK = true; return r.json();
 }
 const chatDone = () => { clearInterval(chatIv); chatRoom = null; if (running) closeMenu(); else showTitle(); };
-const chatNG = e => `<h2>💬 チャット</h2><p>${e?.message === "noprof" ? "👤 さきに タイトルで プロフィールを つくってね（ルミテリア ばんごうが いるよ）" : (LUMI_FIREBASE ? "📡 チャットに つながらなかったよ。インターネットを たしかめて、もういちど ためしてね。" : "📡 チャットは パソコンの ルミテリア サーバー（serve.py）で ひらいている ときだけ つかえるよ。<br>おうちの ひとに きいてみてね。")}</p><p style="text-align:center"><button data-close>とじる</button></p>`;
+const chatNG = e => `<h2>💬 チャット</h2><p>${e?.message === "noprof" ? "👤 さきに タイトルで プロフィールを つくってね（ルミテリア ばんごうが いるよ）" : (LUMI_CHAT_URL ? "📡 チャットに つながらなかったよ。インターネットを たしかめて、もういちど ためしてね。" : "📡 チャットは パソコンの ルミテリア サーバー（serve.py）で ひらいている ときだけ つかえるよ。<br>おうちの ひとに きいてみてね。")}</p><p style="text-align:center"><button data-close>とじる</button></p>`;
 const chatRule = `<div class="profrule">⚠️ <b>チャットの やくそく</b>：ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかない／いやな ことばは つかわない／しらない ひとの しんせいは OK しない</div>`;
 async function openChat(msg = "") {
   clearInterval(chatIv); chatRoom = null;
@@ -6301,7 +6210,7 @@ async function openChat(msg = "") {
     ${fr.length >= 2 ? `<h3>👨‍👩‍👧 グループチャットを つくる</h3><p class="note">うえで ☑️ ともだちを 2にん いじょう えらんでね</p><p style="display:flex;gap:6px"><input id="chGn" type="text" maxlength="16" placeholder="グループの なまえ" style="flex:1"><button id="chGrp">つくる</button></p>` : ""}
     <p style="text-align:center;margin-top:14px"><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const run = async (body, after) => { try { const r = await chatCall(body); if (!r.ok) return openChat(r.err || "うまく いかなかったよ"); after ? after(r) : openChat(); } catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; } };
-  $("#chReq").onclick = () => { const v = $("#chNo").value.trim().toUpperCase().replace(/[^0-9A-Z-]/g, ""); if (!/^LM-\d{4}(-\d{4}){1,2}$/.test(v)) return openChat("ばんごうは LM-0000-0000 の かたちで いれてね"); run({ op:"request", to:v }, () => openChat("📨 しんせいを おくったよ！ あいてが OK したら チャットが できるよ")); };
+  $("#chReq").onclick = () => { const v = $("#chNo").value.trim().toUpperCase().replace(/[^0-9A-Z-]/g, ""); if (!/^LM-\d{4}(-\d{4}){1,2}$/.test(v)) return openChat("ばんごうは LM-0000-0000 の かたちで いれてね"); run({ op:"request", to:v }, () => openChat("📨 しんせいを おくったよ！ あいてが ルミテリアを ひらいて OK したら チャットが できるよ")); };
   screen.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ok, yes:true }, r => openRoom(r.room)));
   screen.querySelectorAll("[data-ng]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ng, yes:false }));
   screen.querySelectorAll("[data-room]").forEach(b => b.onclick = () => openRoom(b.dataset.room));
