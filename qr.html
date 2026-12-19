@@ -8,10 +8,12 @@
 <style>
   body { margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif; text-align:center; color:#222; }
   .page { padding:40px 20px; }
+  .page + .page { break-before:page; page-break-before:always; }
+  h2 { font-size:44px; margin:0 0 6px; color:#087e82; }
   h1 { font-size:56px; margin:0 0 6px; letter-spacing:.06em; }
   h1 span:nth-child(1){color:#ff4d5e} h1 span:nth-child(2){color:#2f8fff} h1 span:nth-child(3){color:#e0a800} h1 span:nth-child(4){color:#ff8a00} h1 span:nth-child(5){color:#22b24c}
   p { font-size:22px; margin:6px 0 22px; }
-  #qr img { width:420px; height:420px; image-rendering:pixelated; }
+  .qr img { width:420px; height:420px; image-rendering:pixelated; }
   .url { font-size:18px; color:#555; margin-top:16px; }
   .btn { margin-top:24px; font-size:20px; padding:10px 28px; border-radius:24px; border:0; background:#ffb21f; cursor:pointer; }
   @media print { .btn { display:none; } }
@@ -21,13 +23,21 @@
 <div class="page">
   <h1><span>ル</span><span>ミ</span><span>テ</span><span>リ</span><span>ア</span></h1>
   <p>スマホで よみとって あそぼう！</p>
-  <div id="qr"></div>
+  <div id="qr" class="qr"></div>
   <div class="url">https://uisomo.github.io/lumiteria/</div>
   <button class="btn" onclick="print()">🖨️ いんさつ する</button>
+</div>
+<div class="page">
+  <h2>🏙️ しんとしん プランナー</h2>
+  <p>ルミテリアの 新都心を かぞくで つくろう</p>
+  <div id="qr2" class="qr"></div>
+  <div class="url">https://uisomo.github.io/lumiteria/planner/</div>
 </div>
 <script>
   const q = qrcode(0, "M"); q.addData("https://uisomo.github.io/lumiteria/"); q.make();
   document.getElementById("qr").innerHTML = q.createImgTag(12, 24);
+  const q2 = qrcode(0, "M"); q2.addData("https://uisomo.github.io/lumiteria/planner/"); q2.make();
+  document.getElementById("qr2").innerHTML = q2.createImgTag(12, 24);
 </script>
 </body>
 </html>
