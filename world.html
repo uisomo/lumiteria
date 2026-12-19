@@ -5239,7 +5239,7 @@ function showTitle() {
   if (!profile) return showProfile(true, showTitle);
   if (meta.lbLast !== dayKey()) return showLoginBonus();
   titleScreen(`<div class="titlewrap">
-    ${coinHTML()}${lvHTML()}<a class="planmini" id="tPlan" href="https://lumiteria-shintoshin-planner.doubleq.chatgpt.site/" target="_blank" rel="noopener noreferrer" title="しんとしん プランナー">🏙️ プランナー</a>${profChip()}
+    ${coinHTML()}${lvHTML()}<a class="planmini" id="tPlan" href="https://uisomo.github.io/lumiteria/planner/" target="_blank" rel="noopener noreferrer" title="しんとしん プランナー">🏙️ プランナー</a>${profChip()}
     <h1 class="logo">${LOGO.map(([ch,c,c2,r], i) => `<span style="--c:${c};--c2:${c2};--r:${r}deg;--dl:${(-i*.35).toFixed(2)}s">${ch}</span>`).join("")}</h1>
     <p class="subt">（ぼうけんバージョン）</p>
     <div class="tbtns">
@@ -5266,7 +5266,7 @@ function planNotice() {
   const K = "lumi-plan-notice";
   try { if (localStorage.getItem(K)) return; localStorage.setItem(K, "1"); } catch (e) { return; }
   const d = document.createElement("div"); d.className = "plandlg";
-  d.innerHTML = `<div><h3>🏙️ しんとしん プランナーが できたよ！</h3><p>ルミテリアの 新都心を かぞくで つくろう</p><a href="https://lumiteria-shintoshin-planner.doubleq.chatgpt.site/" target="_blank" rel="noopener noreferrer" data-go>🏙️ ひらく</a><button data-x>とじる</button></div>`;
+  d.innerHTML = `<div><h3>🏙️ しんとしん プランナーが できたよ！</h3><p>ルミテリアの 新都心を かぞくで つくろう</p><a href="https://uisomo.github.io/lumiteria/planner/" target="_blank" rel="noopener noreferrer" data-go>🏙️ ひらく</a><button data-x>とじる</button></div>`;
   d.querySelector("[data-go]").onclick = () => d.remove(); d.querySelector("[data-x]").onclick = () => d.remove();
   d.onclick = e => { if (e.target === d) d.remove(); };
   document.body.appendChild(d);
