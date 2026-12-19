@@ -1,0 +1,94 @@
+rules_version = '2';
+// ルミテリア 💬 チャットの きまり（world.html の fbChat と セット）
+// - ばんごうを ぴったり しっている ひとしか みつけられない（いちらん・けんさくは できない）
+// - ともだち しんせい → あいてが OK → ともだち。チャットは ともだち（と その グループ）だけ
+// - ログインは Firebase の とくめい（Anonymous）ログイン
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isNo(no) { return no.matches('LM-[0-9]{4}-[0-9]{4}(-[0-9]{4})?'); }
+    function short(s, n) { return s is string && s.size() > 0 && s.size() <= n; }
+    function req(id) { return get(/databases/$(db)/documents/reqs/$(id)).data; }
+    function hasReq(id) { return exists(/databases/$(db)/documents/reqs/$(id)); }
+    function pairOk(a, b, uids) {
+      return (hasReq(a + '_' + b) && req(a + '_' + b).st == 'ok' && uids.toSet() == [req(a + '_' + b).fromUid, req(a + '_' + b).toUid].toSet())
+          || (hasReq(b + '_' + a) && req(b + '_' + a).st == 'ok' && uids.toSet() == [req(b + '_' + a).fromUid, req(b + '_' + a).toUid].toSet());
+    }
+    function room(rid) { return get(/databases/$(db)/documents/rooms/$(rid)).data; }
+
+    // ルミテリア ばんごう → ひと（ニックネーム・アイコン）
+    match /users/{no} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && isNo(no)
+        && request.resource.data.keys().hasOnly(['uid', 'nick', 'icon'])
+        && request.resource.data.uid == me()
+        && (resource == null || resource.data.uid == me())
+        && short(request.resource.data.nick, 10) && short(request.resource.data.icon, 8);
+      allow delete: if false;
+    }
+
+    // ともだち しんせい（ID = おくった ひとの ばんごう_あいての ばんごう）
+    match /reqs/{id} {
+      allow read: if signedIn() && (resource.data.fromUid == me() || resource.data.toUid == me());
+      // おくる（ことわられた あとは もういちど おくれる）
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromUid', 'toUid', 'st', 'at'])
+        && id == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.fromUid == me()
+        && get(/databases/$(db)/documents/users/$(request.resource.data.from)).data.uid == me()
+        && get(/databases/$(db)/documents/users/$(request.resource.data.to)).data.uid == request.resource.data.toUid
+        && request.resource.data.toUid != me()
+        && request.resource.data.st == 'wait'
+        && (resource == null || resource.data.st == 'no');
+      // こたえる（OK か ことわる）は うけとった ひとだけ
+      allow update: if signedIn() && resource.data.toUid == me() && resource.data.st == 'wait'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+        && request.resource.data.st in ['ok', 'no'];
+      allow delete: if false;
+    }
+
+    // チャットの へや
+    match /rooms/{rid} {
+      allow read: if signedIn() && (resource == null || me() in resource.data.members);
+      // 2にんの へや（ID = d_ばんごう_ばんごう）は ともだち どうしだけ
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['group', 'name', 'nos', 'members', 'count', 'last', 'at'])
+        && me() in request.resource.data.members
+        && request.resource.data.count == 0
+        && request.resource.data.nos.size() == request.resource.data.members.size()
+        && (
+          (request.resource.data.group == false && request.resource.data.members.size() == 2
+            && rid == 'd_' + request.resource.data.nos[0] + '_' + request.resource.data.nos[1]
+            && pairOk(request.resource.data.nos[0], request.resource.data.nos[1], request.resource.data.members))
+          || (request.resource.data.group == true && request.resource.data.members.size() >= 3
+            && request.resource.data.members.size() <= 10 && short(request.resource.data.name, 16)
+            && !rid.matches('d_.*'))
+        );
+      // メッセージを おくった とき（かず・さいごの ひとこと）
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'last', 'at'])
+        && request.resource.data.count == resource.data.count + 1;
+      // グループから ぬける
+      allow update: if signedIn() && me() in resource.data.members && resource.data.group == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'nos'])
+        && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet());
+      allow delete: if false;
+
+      match /msgs/{mid} {
+        allow read: if signedIn() && me() in room(rid).members;
+        allow create: if signedIn() && me() in room(rid).members
+          && request.resource.data.keys().hasOnly(['from', 'uid', 't', 'at'])
+          && request.resource.data.uid == me()
+          && get(/databases/$(db)/documents/users/$(request.resource.data.from)).data.uid == me()
+          && short(request.resource.data.t, 200)
+          && request.resource.data.at is int;
+        allow update, delete: if false;
+      }
+    }
+
+    // それ いがいは ぜんぶ だめ
+    match /{other=**} { allow read, write: if false; }
+  }
+}
