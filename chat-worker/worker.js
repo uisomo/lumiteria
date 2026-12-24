@@ -76,6 +76,10 @@ export class Chat {
       if (!r) return fail("しんせいが みつからないよ");
       r.st = j.yes ? "ok" : "no";
       if (j.yes) { if (!c.friends.includes(pair(me, r.from))) c.friends.push(pair(me, r.from)); res.room = roomFor(me, r.from); }
+    } else if (op === "cancel") {   // じぶんが おくった しんせいを とりけす
+      const r = c.reqs.find(r => r.id === j.id && r.from === me && r.st === "wait");
+      if (!r) return fail("しんせいが みつからないよ");
+      c.reqs = c.reqs.filter(x => x !== r);
     } else if (op === "open") {
       const to = String(j.to || "");
       if (!c.friends.includes(pair(me, to))) return fail("ともだちに なってから チャットできるよ");

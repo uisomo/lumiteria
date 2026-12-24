@@ -140,6 +140,9 @@
   .lv { color:#ffd34d; letter-spacing:2px; }
   #hint { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); background:var(--panel); padding:6px 14px; border-radius:20px; font-size:14px; white-space:nowrap; max-width:calc(100vw - 24px); overflow:hidden; text-overflow:ellipsis; }
   #toasts { position:absolute; left:50%; top:28%; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); display:flex; flex-direction:column; gap:6px; align-items:center; }
+  #tut { position:absolute; left:50%; top:12px; transform:translateX(-50%); max-width:calc(100vw - 32px); background:#2b2350ee; border:3px solid #ffd34d; border-radius:16px; padding:8px 14px; font-size:16px; text-align:center; z-index:5; pointer-events:auto; }
+  #tut small { display:block; opacity:.8; font-size:12px; margin-top:2px; }
+  #tut button { font-size:12px; padding:3px 10px; margin-left:8px; }
   .toast { background:var(--panel); border:2px solid var(--accent); padding:8px 16px; border-radius:20px; font-size:15px; animation:tin .3s; text-align:center; }
   @keyframes tin { from { opacity:0; transform:translateY(-10px); } }
   #hurt { position:absolute; inset:0; box-shadow:inset 0 0 120px rgba(255,0,0,.7); opacity:0; transition:opacity .3s; }
@@ -271,6 +274,7 @@
   </div>
   <div id="hint"></div>
   <div id="toasts"></div>
+  <div id="tut" hidden></div>
   <div id="hurt"></div>
   <button id="bCarMap" hidden>🗺️ ちず</button>
   <div id="carmap" hidden><div class="cmtop"><b>🗺️ ちず</b><span><button id="cmapIn">＋</button><button id="cmapOut">－</button><button id="cmapStop">🛑</button><button id="cmapClose">✖</button></span></div>
@@ -1751,30 +1755,122 @@ const bitsArr = [], bitGeo = new THREE.BoxGeometry(.15,.15,.15);
 function bits(x,y,z,color,n=8) { const mat = Lam(color);
   for (let i=0;i<n;i++) { const m = new THREE.Mesh(bitGeo, mat); m.position.set(x,y,z); scene.add(m);
     bitsArr.push({ m, vx:(Math.random()-.5)*5, vy:Math.random()*5+2, vz:(Math.random()-.5)*5, life:.7 }); } }
-function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = t; $("#toasts").appendChild(d);
-  setTimeout(() => d.remove(), 3200); while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove(); }
+// 📬 おしらせは いちどに 2こまで。のこりは じゅんばんに でる（おなじ ものは 1かいだけ）。あとから 📱「おしらせ」で よみかえせる
+const toastQ = [], toastLog = [];
+function toast(t) {
+  const box = $("#toasts"); if ([...box.children].some(d => d.innerHTML === t) || toastQ.includes(t)) return;
+  toastLog.unshift({ t, at:clockTextSafe() }); if (toastLog.length > 40) toastLog.pop();
+  toastQ.push(t); if (toastQ.length > 4) toastQ.splice(0, toastQ.length - 4); toastPump(); }
+function toastPump() {
+  const box = $("#toasts");
+  while (toastQ.length && box.children.length < 2) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = toastQ.shift(); box.appendChild(d);
+    setTimeout(() => { d.remove(); toastPump(); }, 2800); } }
+const clockTextSafe = () => { try { return clockText(); } catch(e) { return ""; } };
 function gain(k, n, pre="") { S.inv[k] = (S.inv[k]||0) + n; cnt(k, n); toast(`${pre}${ITEMS[k][0]} ${ITEMS[k][1]} +${n}`); }
 
 // ====== ミッション・おみせ・村の人 ======
 function cnt(k, n=1) { if (S) { S.st[k] = (S.st[k]||0) + n; addXP(1); } }
 const missionVal = m => m.key === "day" ? Math.max(S.day, Math.floor(S.pt||0) + 1) : m.key === "age" ? S.age : m.key === "pets" ? S.pets.length : m.key === "pulls" ? (meta.pulls||0) : (S.st[m.key]||0);
+
+// ====== 🔰 はじめての ガイド（あたらしい せかいで 1かいだけ） ======
+const TUT = [
+  { ok:t => Math.hypot(P.x - t.x, P.z - t.z) > 8, txt:() => isTouch ? "🚶 ひだりがわを ドラッグして あるいてみよう" : "🚶 W A S D で あるいてみよう（Shift で はしる）" },
+  { ok:t => (S.st.wood||0) > t.wood, txt:() => `🌳 🧭 やじるしの ほうに ある 木の ちかくで ${isTouch ? "✊" : "1"} を おして、木を きってみよう` },
+  { ok:t => t.mis, txt:() => `📋 ${isTouch ? "📋ミッション" : "M"} で ミッションを みてみよう。「🧭 いく」で ばしょを おしえてくれるよ` },
+];
+function tutTick() {
+  const el = $("#tut"), t = S.tut;
+  if (!t || t.done || inside || menuOpen) { el.hidden = true; return; }
+  if (TUT[t.i].ok(t)) { t.i++; if (t.i >= TUT.length) { t.done = true; el.hidden = true; return toast("🎉 じゅんび ばっちり！ じゆうに ぼうけんしよう！"); } toast("⭕ できた！"); }
+  const html = `<b>🔰 はじめての ぼうけん（${t.i + 1}/${TUT.length}）</b><br>${TUT[t.i].txt()}<button id="tutSkip">とばす</button>`;
+  if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; $("#tutSkip").onclick = () => { t.done = true; el.hidden = true; }; }
+  el.hidden = false;
+}
+
+// ====== 👻 カメラと じぶんの あいだに いる ともだち・ペットは すける ======
+function setFade(g, on) {
+  if (!!g.userData.faded === on) return; g.userData.faded = on;
+  g.traverse(m => { if (!m.material || Array.isArray(m.material)) return;
+    if (!m.userData.fadeMat) { m.userData.baseMat = m.material; m.userData.fadeMat = m.material.clone(); m.userData.fadeMat.transparent = true; m.userData.fadeMat.opacity = .22; m.userData.fadeMat.depthWrite = false; }
+    m.material = on ? m.userData.fadeMat : m.userData.baseMat; });
+}
+function fadeBlockers(tgt) {
+  const c = camera.position, vx = tgt.x - c.x, vy = tgt.y - c.y, vz = tgt.z - c.z, L2 = vx*vx + vy*vy + vz*vz || 1;
+  const check = g => { if (!g || !g.visible) return; const p = g.position, t = ((p.x-c.x)*vx + (p.y+.8-c.y)*vy + (p.z-c.z)*vz) / L2;
+    const qx = c.x + vx*t - p.x, qy = c.y + vy*t - (p.y+.8), qz = c.z + vz*t - p.z;
+    setFade(g, t > .02 && t < .92 && Math.hypot(qx, qy, qz) < 2.1); };
+  if (friend) check(friend.g);
+  for (const a of animals) if (a.tamed) check(a.g);
+}
+
+// ====== 🧭 ミッションの やじるし（いちばん ちかい もくひょうを おしえる） ======
+const nearestOf = (list, xy) => { let best = null, bd = 1e9; for (const it of list) { const p = xy(it); if (!p) continue; const d = Math.hypot(p.x-P.x, p.z-P.z); if (d < bd) { bd = d; best = p; } } return best; };
+const objsOf = (...kinds) => () => nearestOf(objs, o => !o.gone && kinds.includes(o.kind) ? o : null);
+const GUIDES = {
+  wood:   { icon:"🌳", name:"木",           find:objsOf("tree", "pine") },
+  stone:  { icon:"🪨", name:"石",           find:objsOf("rock") },
+  iron:   { icon:"⛏️", name:"てつこうせき", find:objsOf("ore") },
+  berry:  { icon:"🍓", name:"いちごの しげみ", find:objsOf("bush") },
+  talk:   { icon:"🧑", name:"村の ひと",     find:() => nearestOf(vils, v => v.hide || v.d.heaven ? null : { x:v.B.x, z:v.B.z }) },
+  kills:  { icon:"👾", name:"かげまる",      find:() => nearestOf(enemies, e => ({ x:e.x, z:e.z })) || (S.lair ? { x:S.lair.x, z:S.lair.z } : null) },
+  tamed:  { icon:"🐾", name:"どうぶつ",      find:() => nearestOf(animals, a => a.tamed ? null : { x:a.x, z:a.z }) },
+  bought: { icon:"🏪", name:"おみせ",        find:() => nearestOf(S.builds, b => BUILDS[b.type]?.kind === "store" ? { x:b.x, z:b.z } : null) },
+};
+GUIDES.pets = GUIDES.tamed;
+const guideMission = () => { const g = S?.guide; if (!g) return null;
+  return g.ev ? evMissions(curEvent()).find(m => m.id === g.id && S.ev.key === g.ev) : MISSIONS.find(m => m.id === g.id); };
+const guideDone = m => S.guide.ev ? (S.ev.done[m.id] || evVal(m) >= m.n) : (S.mDone[m.id] || missionVal(m) >= m.n);
+function setGuide(m, ev) { S.guide = { id:m.id, key:m.key, ev:ev ? S.ev.key : null, t:m.t }; guideT = 0; closeMenu();
+  toast(`🧭 やじるしの ほうへ いってみよう！<br>${GUIDES[m.key].icon} ${GUIDES[m.key].name}を さがすよ`); }
+function stopGuide(msg) { S.guide = null; guideAt = null; if (guideObj) guideObj.arrow.visible = guideObj.beam.visible = false; if (msg) toast(msg); }
+let guideObj = null, guideAt = null, guideT = 0;
+function makeGuideObj() {
+  const mat = new THREE.MeshStandardMaterial({ color:0xffd34d, emissive:0xb07800, emissiveIntensity:.6, roughness:.5 }), arrow = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.ConeGeometry(.45, .9, 16), mat); head.rotation.x = Math.PI/2; head.position.z = .55; arrow.add(head);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .8, 10), mat); tail.rotation.x = Math.PI/2; tail.position.z = -.2; arrow.add(tail);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color:0xffd34d, transparent:true, opacity:.28, depthWrite:false, side:THREE.DoubleSide }));
+  arrow.scale.setScalar(1.4); scene.add(arrow); scene.add(beam); return { arrow, beam };
+}
+// 🔰 ガイドで「木を きる」の あいだは ミッションが なくても 木を さす
+const guideKey = () => S.guide?.key || (S.tut && !S.tut.done && S.tut.i === 1 ? "wood" : null);
+function guideTick(dt) {
+  const key = guideKey();
+  if (!key) { guideAt = null; if (guideObj) guideObj.arrow.visible = guideObj.beam.visible = false; return; }
+  const G = GUIDES[key];
+  if (S.guide) { const m = guideMission();
+    if (!m || !G) return stopGuide();
+    if (guideDone(m)) return stopGuide(`🎉 「${m.t}」 クリア！ やじるしは おしまい`); }
+  if (!guideObj) guideObj = makeGuideObj();
+  if ((guideT -= dt) <= 0) { guideT = .5; guideAt = G.find(); }
+  const show = !inside && !driving && guideAt;
+  guideObj.arrow.visible = guideObj.beam.visible = !!show; if (!show) return;
+  const dx = guideAt.x - P.x, dz = guideAt.z - P.z, d = Math.hypot(dx, dz), t = performance.now() / 1000;
+  guideObj.arrow.position.set(P.x + dx/(d||1)*1.4, P.y + 2.7 + Math.sin(t*4)*.15, P.z + dz/(d||1)*1.4);
+  guideObj.arrow.rotation.y = Math.atan2(dx, dz); guideObj.arrow.visible = d > 3;
+  guideObj.beam.position.set(guideAt.x, groundAt(guideAt.x, guideAt.z) + 20, guideAt.z);
+}
 function openMissions() {
   if (!running) return;
+  if (S.tut) S.tut.mis = true;
   if (buildMode) setBuild(null);
   const done = MISSIONS.filter(m => S.mDone[m.id]).length;
   const rows = MISSIONS.map(m => { const v = missionVal(m), got = !!S.mDone[m.id], ok = v >= m.n, pct = Math.min(100, Math.floor(v/m.n*100));
     return `<div class="row${got ? " lock" : ""}"><span class="ic">${got ? "✅" : ok ? "🎁" : "📝"}</span><div class="grow"><b>${m.t}</b><small>${Math.min(v, m.n)} / ${m.n}　🪙${yen(m.c)}</small>
       <div style="height:6px;background:#3a3358;border-radius:4px;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:${pct}%;background:#7bd36b"></i></div></div>
-      <span class="note">${got ? "✅ もらった" : "まだ"}</span></div>`; }).join("");
+      ${!got && !ok && GUIDES[m.key] ? `<button data-guide="${m.id}">🧭 いく</button>` : `<span class="note">${got ? "✅ もらった" : "まだ"}</span>`}</div>`; }).join("");
   checkEvent(true); const E = curEvent();
   const evRows = evMissions(E).map(m => { const v = evVal(m), got = !!S.ev.done[m.id], ok = v >= m.n;
     return `<div class="row${got ? " lock" : ""}"><span class="ic">${got ? "✅" : ok ? "🎁" : E.icon}</span><div class="grow"><b>${m.t}</b><small>${Math.min(v, m.n)} / ${m.n}　🪙${yen(m.c)}・${giveText(m.give)}</small></div>
-      <span class="note">${got ? "✅ もらった" : "まだ"}</span></div>`; }).join("");
-  openMenu(`<h2>📋 ミッション（${done}/${MISSIONS.length}）</h2><p class="stat">🎟️ チケット ${S.tickets||0}まい ・ ミッションを たっせいすると じどうで 🪙コインと 🎟️チケット 1まい（🧰 たからばこ T で つかう）</p>
+      ${!got && !ok && GUIDES[m.key] ? `<button data-evguide="${m.id}">🧭 いく</button>` : `<span class="note">${got ? "✅ もらった" : "まだ"}</span>`}</div>`; }).join("");
+  const gm = guideMission();
+  openMenu(`<h2>📋 ミッション（${done}/${MISSIONS.length}）</h2>${gm ? `<p class="stat">🧭 いま：<b>${gm.t}</b>　<button data-unguide>やじるしを けす</button></p>` : `<p class="note" style="margin-top:0">🧭 「いく」を おすと、やじるしが ばしょを おしえてくれるよ</p>`}<p class="stat">🎟️ チケット ${S.tickets||0}まい ・ ミッションを たっせいすると じどうで 🪙コインと 🎟️チケット 1まい（🧰 たからばこ T で つかう）</p>
     <div class="evbox"><h3 style="margin-top:0">${E.icon} ${E.name} イベント（${MONTHS[monthOf()]}の ${E.month}・ミッションは まいにち かわる！）</h3><p class="note">まいにち かわる イベント ミッションに ちょうせん！</p>${evRows}</div>
     <p class="note" style="margin-top:0">たっせいすると コインが もらえるよ</p>${rows}
     <p style="text-align:center;margin-top:14px"><button data-close>とじる<kbd>M</kbd></button></p>`, "missions");
   screen.querySelector("[data-close]").onclick = closeMenu;
+  screen.querySelectorAll("[data-guide]").forEach(b => b.onclick = () => setGuide(MISSIONS.find(m => m.id === b.dataset.guide), false));
+  screen.querySelectorAll("[data-evguide]").forEach(b => b.onclick = () => setGuide(evMissions(E).find(m => m.id === b.dataset.evguide), true));
+  const ug = screen.querySelector("[data-unguide]"); if (ug) ug.onclick = () => { stopGuide("🧭 やじるしを けしたよ"); openMissions(); };
 }
 function openShop() {
   if (!running) return;
@@ -2166,6 +2262,10 @@ function drawMap() {
     for (const it of evItems) { const [sx, sy] = toScr(it.x, it.z); mctx.fillText(g, sx, sy); } }
   if (santaGroup) { mctx.font = "26px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle";
     for (const q of santaSpots) { if (S.sn.done.includes(q.i)) continue; let [sx, sy] = toScr(q.x, q.z); const dd = Math.hypot(sx-C, sy-C); if (dd > R0) { sx = C + (sx-C)/dd*R0; sy = C + (sy-C)/dd*R0; } mctx.fillText("🎁", sx, sy); } }
+  if (guideKey() && guideAt && !inside) {   // 🧭 ミッションの もくひょう
+    let [sx, sy] = toScr(guideAt.x, guideAt.z); const dd = Math.hypot(sx-C, sy-C); if (dd > R0) { sx = C + (sx-C)/dd*R0; sy = C + (sy-C)/dd*R0; }
+    mctx.font = "24px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle"; mctx.fillStyle = "#ffd34d"; mctx.strokeStyle = "#fff"; mctx.lineWidth = 3;
+    mctx.beginPath(); mctx.arc(sx, sy, 16, 0, 6.283); mctx.fill(); mctx.stroke(); mctx.fillText(GUIDES[guideKey()].icon, sx, sy+2); }
   mctx.restore();
   // プレイヤー（むいている ほうこうの さんかく）
   const dX = Math.sin(P.face), dZ = Math.cos(P.face), ax = dX*rx + dZ*rz, ay = -(dX*fx + dZ*fz);
@@ -2173,6 +2273,8 @@ function drawMap() {
   mctx.beginPath(); mctx.moveTo(0,-14); mctx.lineTo(10,10); mctx.lineTo(-10,10); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
   mctx.fillStyle = "#fff"; mctx.font = "bold 20px sans-serif"; mctx.textAlign = "center"; mctx.fillText("▲ まえ", C, 22);
   $("#mapcap").innerHTML = nearest ? `🏠 じぶんの家まで <b>${Math.round(nd)}m</b>` : `🏠 まだ じぶんの家が ないよ（${isTouch ? "🏠たてる" : "6"}で たてよう）`;
+  if (guideKey() && GUIDES[guideKey()]) { const G = GUIDES[guideKey()], gd = guideAt ? Math.round(Math.hypot(guideAt.x-px, guideAt.z-pz)) : null;
+    $("#mapcap").innerHTML = `<b style="color:#ffd34d">🧭 ${G.icon} ${G.name}${gd == null ? "：ちかくに みつからないよ" : gd < 4 ? "：ここだよ！" : `まで ${gd}m`}</b><br>` + $("#mapcap").innerHTML; }
   if (S.lair) $("#mapcap").innerHTML += `<br>👾 てきの アジトまで <b>${Math.round(Math.hypot(S.lair.x-px, S.lair.z-pz))}m</b>`;
 }
 
@@ -3825,7 +3927,7 @@ function openPhone() {
       ${app("chest", "🧰", "たからばこ")}${app("health", "🩺", "けんこう")}${app("idea", "💡", "いけんばこ")}
       ${app("sos", "🆘", "きんきゅう だっしゅつ")}${app("dad", "📞", "おとうさんに でんわ")}${app("teeth", "🦷", "はの チェック")}
       ${app("car", "🚗", "くるまを よぶ")}${app("season", "🌸", "きせつ")}${app("hw", "📝", "しゅくだい")}
-      ${app("dress", "👕", "きがえ")}
+      ${app("dress", "👕", "きがえ")}${app("news", "📬", "おしらせ")}
       ${S.job === "santa" ? app("santa", "🎅", "サンタの おしごと") : ""}
     </div><p style="text-align:center;margin-top:14px"><button data-close>とじる<kbd>P</kbd></button></p>`, "phone");
   const back = `<p style="text-align:center;margin-top:14px"><button data-back>← スマホに もどる</button></p>`;
@@ -3842,6 +3944,8 @@ function openPhone() {
         <p>${Object.entries(MEDS).map(([k, M]) => `${M.ic} ${M.name} ${S.inv[k]||0}こ`).join("　")}</p>${back}`, "phone");
       screen.querySelector("[data-back]").onclick = openPhone; },
     idea:() => openIdeaBox(openPhone, false),
+    news:() => { openMenu(`<h2>📬 おしらせ</h2>${toastLog.length ? toastLog.map(l => `<div class="row"><div class="grow">${l.t}<small>${l.at}</small></div></div>`).join("") : `<p class="note">まだ おしらせは ないよ</p>`}${back}`, "phone");
+      screen.querySelector("[data-back]").onclick = openPhone; },
     sos:() => { closeMenu(); emergencyEscape(); },
     dad:() => { closeMenu(); toast(`📞 👨 おとうさん「${S.ill ? "だいじょうぶか？ 🏨びょういんに いくんだぞ" : (S.teeth||0) >= 60 ? "はみがき してるか？ 🦷はいしゃにも いこうな" : pickOne(DAD_LINES)}」`); },
     teeth:() => { openMenu(`<h2>🦷 はの チェック</h2>${teethHTML()}${back}`, "phone"); screen.querySelector("[data-back]").onclick = openPhone; },
@@ -4703,6 +4807,7 @@ function update(dt) {
   const cx = tgt.x + Math.sin(yaw)*Math.cos(pitch)*cd, cz = tgt.z + Math.cos(yaw)*Math.cos(pitch)*cd;
   let cy = tgt.y + Math.sin(pitch)*cd; cy = Math.max(cy, groundAt(cx,cz) + .6, .4);
   camera.position.set(cx, cy, cz); camera.lookAt(tgt);
+  fadeBlockers(tgt);
   }
   }
   const gh = groundAt(P.x, P.z);
@@ -4755,7 +4860,7 @@ function update(dt) {
     }
   }
   updateAnimals(dt); worldExtrasTick(dt, light);
-  updateParent(dt); updateVillagers(dt);
+  updateParent(dt); updateVillagers(dt); guideTick(dt); tutTick();
   // HP しぜんかいふく
   P.hurtT -= dt;   // HPは じかんでは もどらない（たべる・ねる・おふろで かいふく）
 
@@ -4988,10 +5093,11 @@ function migrate() {
   if (!S.tnhiV) { addTNHI(); setTimeout(() => toast("🛡️ かげまるたちを たおす そしき 「TNHI」の ほんぶが まちに できたよ！ E で はいれる"), 22000); }
   if (!S.bigTown3V) { initNoise(S.seed); const n = growTown3(); S.roadV = 0; S.lairV = 0; if (n) setTimeout(() => toast(`🏙️ うまれた まち と 🏝️みなみの しまが もっと もっと ひろく なったよ！（+${n}けん）`), 17500); }
   if (!S.bigTown4V) { initNoise(S.seed); const n = growTown4(); S.roadV = 0; S.lairV = 0; if (n) setTimeout(() => toast(`🏙️ うまれた まち と 🏝️みなみの しまが もっと×6 ひろく なったよ！（+${n}けん）`), 24000); }
-  if (!S.tnhiBrV) { const n = addTNHIBranches(); if (n) setTimeout(() => toast(`🛡️ どの まちにも TNHI の しぶが できたよ！（${n}こ・ほんぶは 1つ）`), 26000); }
+  if (!S.tnhiBrV) { const n = addTNHIBranches(); if (n) setTimeout(() => toast(`🛡️ かげまる たいじの 「TNHI」の たてものが どの まちにも できたよ！`), 26000); }
 }
 function startGame() {
   migrate();
+  S.lastAt = Date.now();   // 🌍 せかいの いちらんで 「さいきん あそんだ じゅん」に ならべる
   if (meta.gifts.length) {   // ガチャで あてた ものを うけとる
     const n = meta.gifts.length, icons = meta.gifts.map(g => g.icon).join("");
     for (const g of meta.gifts) {
@@ -5117,6 +5223,7 @@ function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = tr
   addTown(sp, seed); S.townV = 5; addClassmates(); S.cars = []; S.inv.seed = Math.max(S.inv.seed, 3); addSantaVillage(); addKidsVillage();
   if (job === "santa") { S.inv.present = 5; S.pets.push({ kind:"deer" }); setTimeout(() => toast("🎅 サンタさんは そらで なんども ジャンプすると とべるよ！ 🎁を むらの ひとに わたそう"), 9000); }
   inside = null; P.x = S.p.x; P.y = S.p.y; P.z = S.p.z;   // save() が まえの いちを かきこまないように（うまれた ばしょから はじまる）
+  S.tut = { i:0, x:S.p.x, z:S.p.z, wood:S.st?.wood||0, mis:false };   // 🔰 はじめての ガイド
   save(); if (!start) return;   // つくる だけ（はじめるのは べつ）
   startGame();
   toast(`${esc(name)} は ${H.name} で うまれた ${S.age}さいの ${JOBS[job].name}！ ${friendOn ? `ともだちの ${esc(friendName)} も いっしょ！` : "ひとりで ぼうけんに しゅっぱつ！"}`);
@@ -5352,7 +5459,7 @@ function showSlots() {   // 🌍 せかい：あたらしく つくる ／ せ�
   screen.innerHTML = sparkles() + `<div class="card" style="text-align:center"><h2>🌍 せかい</h2><p class="sub">じぶんだけの せかいで くらそう！ せかいは なんこでも つくれるよ（いま ${n}こ）</p>
     <div class="opts" style="grid-template-columns:1fr 1fr">
       <button class="opt" id="wNew" style="text-align:center"><span class="ic">✨</span><b>あたらしい せかいを つくる</b><small>なまえを つけて つくろう</small></button>
-      <button class="opt" id="wEnter" style="text-align:center"><span class="ic">🚪</span><b>せかいに はいる</b><small>なまえで さがして はいれるよ</small></button></div>
+      <button class="opt" id="wEnter" style="text-align:center"><span class="ic">🚪</span><b>せかいに はいる</b><small>つくった せかいから えらべるよ</small></button></div>
     <p><button id="toTitle">← タイトル</button></p></div>` + BACKFIX;
   $("#toTitle").onclick = showTitle; $("#backfix").onclick = showTitle;
   $("#wNew").onclick = () => showCreate(nextSlot());
@@ -5363,7 +5470,7 @@ const normName = s => String(s || "").trim().toLowerCase().replace(/[ァ-ヶ]/g,
 function showEnter(q) {
   titleScreen("");
   screen.innerHTML = sparkles() + `<div class="card"><h2>🚪 せかいに はいる</h2>
-    <p class="note" style="margin-top:0">🔍 せかいの なまえを いれて さがしてね。おなじ なまえの せかいが あったら でてくるよ</p>
+    <p class="note" style="margin-top:0">🌍 あそびたい せかいの 「はいる」を おしてね。🔍 なまえを いれると しぼりこめるよ</p>
     <p style="display:flex;gap:6px"><input id="wq" type="search" maxlength="16" placeholder="せかいの なまえ" value="${esc(q)}" style="flex:1"><button id="wGo">🔍 さがす</button></p>
     <div id="wRes"></div>
     <p style="display:flex;justify-content:space-between;margin-top:14px"><button id="wBack">← もどる</button><button id="wNew2">✨ あたらしい せかいを つくる</button></p></div>` + BACKFIX;
@@ -5371,11 +5478,14 @@ function showEnter(q) {
   $("#wBack").onclick = back; $("#backfix").onclick = back; $("#wNew2").onclick = () => showCreate(nextSlot());
   const draw = () => {
     const qq = normName($("#wq").value), res = $("#wRes");
-    if (!qq) { res.innerHTML = `<p class="note" style="text-align:center">⬆️ なまえを いれてね</p>`; return; }
-    const hits = allSlots().map(i => [i, store.get(slotKey(i))]).filter(([, d]) => d && normName(worldName(d)).includes(qq));
-    res.innerHTML = hits.length ? `<h3>🔍 みつかった せかい（${hits.length}こ）</h3>` + hits.map(([i, d]) => `<div class="slot"><div style="font-size:32px">${JOBS[d.job]?.icon || "🙂"}</div><div class="grow"><b>🌍 ${esc(worldName(d))}</b>
+    // なまえが からっぽ なら ぜんぶの せかいを 「さいきん あそんだ じゅん」で ならべる
+    const all = allSlots().map(i => [i, store.get(slotKey(i))]).filter(([, d]) => d)
+      .sort(([ia, a], [ib, b]) => (b.lastAt || 0) - (a.lastAt || 0) || ib - ia);
+    if (!all.length) { res.innerHTML = `<p class="note" style="text-align:center">まだ せかいが ないよ。✨ あたらしい せかいを つくろう！</p>`; return; }
+    const hits = qq ? all.filter(([, d]) => normName(worldName(d)).includes(qq)) : all;
+    res.innerHTML = hits.length ? `<h3>${qq ? `🔍 みつかった せかい（${hits.length}こ）` : `🌍 じぶんの せかい（${hits.length}こ）`}</h3>` + hits.map(([i, d]) => `<div class="slot"><div style="font-size:32px">${JOBS[d.job]?.icon || "🙂"}</div><div class="grow"><b>🌍 ${esc(worldName(d))}</b>
         <small>${esc(d.name)}${d.friendName && d.friendOn !== false ? ` ＆ ${esc(d.friendName)}` : ""}・${d.sex === "girl" ? "👧" : "👦"}・${JOBS[d.job]?.name}・${HOMES[d.home]?.icon}${HOMES[d.home]?.name}・${d.age}さい・${d.day}にちめ・敵${d.enemies ? "あり" : "なし"}</small></div>
-        <button data-play="${i}" class="big" style="font-size:15px;padding:8px 16px">はいる</button><button data-del="${i}" title="けす" style="background:#ffe1e1;color:#c0392b">🗑️ けす</button></div>`).join("")
+        <button data-play="${i}" class="big" style="font-size:15px;padding:8px 16px">はいる</button><button data-del="${i}" title="けす" style="background:#ffe1e1;color:#c0392b;margin-left:18px;font-size:12px;padding:6px 8px">🗑️ けす</button></div>`).join("")
       : `<p class="note" style="text-align:center">😢 「${esc($("#wq").value.trim())}」という なまえの せかいは みつからなかったよ</p>`;
     res.querySelectorAll("[data-play]").forEach(b => b.onclick = () => { S = store.get(slotKey(+b.dataset.play)); S.slot = +b.dataset.play; startGame(); toast(`🌍 「${esc(worldName(S))}」に はいった！ おかえり、${esc(S.name)}！`); });
     res.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const i = +b.dataset.del, d = store.get(slotKey(i)), qv = $("#wq").value;   // confirm() が つかえない ところでも けせるように じぶんの がめんで きく
@@ -6204,7 +6314,7 @@ async function openChat(msg = "") {
     <h3>➕ ともだち しんせい（あいての ばんごうを いれる）</h3>
     <p style="display:flex;gap:6px"><input id="chNo" type="text" maxlength="17" placeholder="LM-0000-0000" style="flex:1"><button id="chReq">しんせい</button></p>
     ${d.incoming.length ? `<h3>📨 とどいた しんせい</h3>` + d.incoming.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.from)}</small></div><button data-ok="${r.id}">✅ OK</button><button data-ng="${r.id}">ことわる</button></div>`).join("") : ""}
-    ${d.outgoing.length ? `<h3>⏳ OK を まっている</h3>` + d.outgoing.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.to)}</small></div><small>まってるよ</small></div>`).join("") : ""}
+    ${d.outgoing.length ? `<h3>⏳ OK を まっている</h3>` + d.outgoing.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.to)}・まってるよ</small></div><button data-cancel="${r.id}">とりけす</button></div>`).join("") : ""}
     <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${esc(r.name)}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? esc(r.last.t).slice(0, 24) : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
     <h3>👫 ともだち（${fr.length}にん）</h3>${fr.map(f => `<label class="row"><span class="ic">${esc(f.icon)}</span><div class="grow"><b>${esc(f.nick)}</b><small>${esc(f.no)}</small></div><input type="checkbox" data-gm="${esc(f.no)}"><button data-open="${esc(f.no)}">💬</button></label>`).join("") || `<p class="note">まだ いないよ</p>`}
     ${fr.length >= 2 ? `<h3>👨‍👩‍👧 グループチャットを つくる</h3><p class="note">うえで ☑️ ともだちを 2にん いじょう えらんでね</p><p style="display:flex;gap:6px"><input id="chGn" type="text" maxlength="16" placeholder="グループの なまえ" style="flex:1"><button id="chGrp">つくる</button></p>` : ""}
@@ -6213,6 +6323,7 @@ async function openChat(msg = "") {
   $("#chReq").onclick = () => { const v = $("#chNo").value.trim().toUpperCase().replace(/[^0-9A-Z-]/g, ""); if (!/^LM-\d{4}(-\d{4}){1,2}$/.test(v)) return openChat("ばんごうは LM-0000-0000 の かたちで いれてね"); run({ op:"request", to:v }, () => openChat("📨 しんせいを おくったよ！ あいてが ルミテリアを ひらいて OK したら チャットが できるよ")); };
   screen.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ok, yes:true }, r => openRoom(r.room)));
   screen.querySelectorAll("[data-ng]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ng, yes:false }));
+  screen.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => run({ op:"cancel", id:b.dataset.cancel }, () => openChat("↩️ しんせいを とりけしたよ")));
   screen.querySelectorAll("[data-room]").forEach(b => b.onclick = () => openRoom(b.dataset.room));
   screen.querySelectorAll("[data-open]").forEach(b => b.onclick = e => { e.preventDefault(); run({ op:"open", to:b.dataset.open }, r => openRoom(r.room)); });
   $("#chGrp")?.addEventListener("click", () => { const mem = [...screen.querySelectorAll("[data-gm]:checked")].map(x => x.dataset.gm); run({ op:"group", name:$("#chGn").value, members:mem }, r => openRoom(r.room)); });

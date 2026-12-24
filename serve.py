@@ -95,6 +95,11 @@ def chat_op(j):
                 if pair(me, r["from"]) not in c["friends"]:
                     c["friends"].append(pair(me, r["from"]))
                 res["room"] = room_for(me, r["from"])
+        elif op == "cancel":
+            r = next((r for r in c["reqs"] if r["id"] == j.get("id") and r["from"] == me and r["st"] == "wait"), None)
+            if not r:
+                return 200, {"ok": False, "err": "しんせいが みつからないよ"}
+            c["reqs"].remove(r)
         elif op == "open":
             to = str(j.get("to", ""))
             if pair(me, to) not in c["friends"]:
