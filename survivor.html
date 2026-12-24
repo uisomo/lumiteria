@@ -176,6 +176,7 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
     <div class="lg-z"><span>🧟</span><span>🧟‍♀️</span><span>🦸</span><span>🧟‍♂️</span><span>🧟</span></div>
   </div>
   <button class="btn big" id="b-start">▶ スタート</button>
+  <button class="btn big" id="b-friend" style="background:linear-gradient(#7de3ff,#4a9be8);box-shadow:0 4px 0 #2b5f9a;color:#10304f">👫 ともだちと あそぶ</button>
   <div class="mpbox" id="t-mp"></div>
   <div class="lvbox" id="t-llv" style="cursor:default"></div>
  </div>
@@ -714,15 +715,18 @@ function part(x,y,n,col,spd,life,size,grav,add){
 function text(x,y,s,c,sz,sup){if(TX.length<60||sup){if(sup&&TX.length>=60)TX.shift();TX.push({x,y,s,c:c||'#fff',sz:sz||15,t:0,life:sup?1.15:.7,sup:!!sup})}}
 function shake(v){G.shake=Math.min(8,G.shake+v*.7)}
 function banner(s,col){G.banner={s,col:col||'#ffd34d',t:0}}
+function bnAll(s,col){banner(s,col);if(G.net&&G.net.sync&&G.net.host)netSend({t:'bn',s,c:col||'#ffd34d'})}
 /* ---------- enemy creation ---------- */
 function mk(ty,x,y,o){
   const b=TY[ty],T=G.T,hm=1+T/150;
   const e={ty,x,y,hp:b.hp*hm,mh:0,spd:b.spd*(1+T/900)*rnd(.9,1.1),dmg:b.dmg*(1+T/400),r:b.r,xp:b.xp,col:b.col,cd:b.cd,
     kx:0,ky:0,flash:0,pt:0,slow:0,frz:0,stg:0,sq:0,psn:0,sw:0,rid2:0,t:Math.random()*6,ph:Math.random()*6,burn:0,bt:0,bd:0,dead:false,boss:false,q:0,king:false,st:6,kbr:1,rid:0};
   if(o)Object.assign(e,o);
-  e.mh=e.hp;E.push(e);return e;
+  e.mh=e.hp;E.push(e);
+  if(G.net&&G.net.sync&&G.net.host){e.id=++G.nid;G.nmap.set(e.id,e);NEWQ.push(e)}   // 👫 いっしょに：ホストが ばんごうを つける
+  return e;
 }
-function ringPos(){const a=Math.random()*6.283,d=Math.hypot(VW,VH)+30+rnd(0,50);return[G.p.x+Math.cos(a)*d,G.p.y+Math.sin(a)*d]}
+function ringPos(){const a=Math.random()*6.283,d=Math.hypot(VW,VH)+30+rnd(0,50),q=G.net&&G.net.sync&&G.net.host?netRandPl():G.p;return[q.x+Math.cos(a)*d,q.y+Math.sin(a)*d]}
 function spawnRegular(){
   const T=G.T,w=G.mix||{slime:1,zombie:T>10?.9:0,ladybug:.6,moth:T>20?.5:0,bat:T>25?.7:0,spider:T>35?.7:0,kage:T>45?1.1:0,worm:T>70?.5:0,beetle:T>100?.45:0,golem:T>130?.3:0};
   let s=0;for(const k in w)s+=w[k];let r=Math.random()*s,ty='slime';
@@ -733,7 +737,7 @@ function spawnBoss(b){
   const[x,y]=ringPos();
   const e=mk(b.ty,x,y,{hp:Math.round(b.hp*1.35),spd:b.spd,dmg:Math.round(b.dmg*1.15),r:b.r,col:b.col,boss:true,bname:b.name,king:!!b.king,xp:40,kbr:.15,dmgBase:b.dmg,ac:4,warn:0,dsh:0,rage:0});
   e.dmg=Math.round(b.dmg*1.15);e.mh=e.hp;
-  banner((b.king?'ボス ':'ミニボス ')+b.name+' が あらわれた！','#ff6b6b');
+  bnAll((b.king?'ボス ':'ミニボス ')+b.name+' が あらわれた！','#ff6b6b');
 }
 /* もえる じめん（ロケット だい2けいたい〜） */
 function groundFire(x,y,r,dps,life){if(GF.length<40)GF.push({x,y,r,dps,life,t:0,tick:0})}
@@ -748,7 +752,7 @@ function drawGF(){if(!GF.length)return;ctx.save();ctx.globalCompositeOperation='
 function spawnMid(){
   const b=MIDS[irnd(0,MIDS.length-1)],[x,y]=ringPos(),k=1+G.T/150;
   mk(b.ty,x,y,{hp:Math.round(b.hp*k),spd:b.spd,dmg:Math.round(b.dmg*(1+G.T/400)),r:b.r,col:b.col,boss:true,mid:true,bname:'ちゅうボス '+b.name,xp:15,kbr:.3,dmgBase:b.dmg,ac:6,warn:0,dsh:0,rage:0});
-  banner('⚠️ ちゅうボス '+b.name+' が きた！','#ffb347');
+  bnAll('⚠️ ちゅうボス '+b.name+' が きた！','#ffb347');
 }
 /* ---------- damage ---------- */
 function hurt(e,d,kb,fx,fy,col,quiet){
@@ -756,6 +760,8 @@ function hurt(e,d,kb,fx,fy,col,quiet){
   // かいしん（2ばい）と ちょうかいしん（かいしんの 3ばい＝6ばい！）
   const cr=Math.random()<G.crit,scr=cr&&Math.random()<G.scrit;
   d=Math.max(1,Math.round(d*G.atk*(scr?6:cr?2:1)));
+  const gst=G.net&&G.net.sync&&!G.net.host&&e.id;   // 👫 ゲスト：ダメージを ホストに おくる
+  if(gst){if(NHIT.length<80)NHIT.push([e.id,d,kb?Math.round(fx*kb):0,kb?Math.round(fy*kb):0]);kb=0}
   e.hp-=d;e.flash=.09;e.stg=Math.max(e.stg,e.boss?.05:.14);e.sq=.14;
   if(kb){e.kx+=fx*kb*e.kbr;e.ky+=fy*kb*e.kbr}
   part(e.x,e.y,cr?10:3,cr?'#ffe14a':'#ffffff',cr?260:130,.28,3,0,true);
@@ -768,13 +774,14 @@ function hurt(e,d,kb,fx,fy,col,quiet){
     part(e.x,e.y,18,'#ff9ef0',340,.5,5,0,true);part(e.x,e.y,10,'#7de3ff',300,.45,4,0,true);shake(2.2);G.fl=Math.max(G.fl,.12)}
   else if(cr)text(e.x+rnd(-8,8),e.y-e.r-6,'かいしん '+d+'!','#ffe14a',22);
   else if(!quiet)text(e.x+rnd(-8,8),e.y-e.r,''+d,col,d>=40?20:15);
-  if(e.hp<=0)killE(e);
+  if(e.hp<=0){if(gst)e.hp=.5;else killE(e)}
 }
 function dropItem(k,x,y,v){
   if(D.length>=380&&k<2){if(k===0)G.xp+=v;else G.coinsGot+=v;return}
   D.push({k,x:x+rnd(-8,8),y:y+rnd(-8,8),v,t:Math.random()*6,pull:false,age:0,vx:rnd(-60,60),vy:rnd(-60,60)});
 }
 function killE(e){
+  if(G.net&&G.net.sync&&e.id){G.nmap.delete(e.id);if(G.net.host)NKILL.push(e.id)}
   e.dead=true;G.kills++;const lx=e.boss?20:1;G.lxp+=lx;G.lxAll+=lx;
   if(CP.length>=45)CP.shift();
   CP.push({e,x:e.x,y:e.y,t:0,life:e.boss?.9:.45,vx:e.kx*.35+rnd(-35,35),vy:e.ky*.35+rnd(-35,35)-25,rot:rnd(-1.4,1.4)});
@@ -798,7 +805,7 @@ function killE(e){
   }
 }
 function hitPlayer(d){
-  const g=G,p=g.p;if(p.inv>0||g.done||g.mode==='rush')return;
+  const g=G,p=g.p;if(p.inv>0||g.done||g.mode==='rush'||p.down)return;
   const s=g.sk.guard;
   if(s&&s.ch>0){
     if(s.ch>=SK.guard.ch[s.lv-1])s.rt=0;
@@ -809,7 +816,7 @@ function hitPlayer(d){
   d=Math.max(1,Math.round(d*(1-red)*(1-g.def)));
   p.hp-=d;p.inv=.7;g.red=.3;shake(5);
   text(p.x,p.y-34,'-'+d,'#ff7b7b',18);part(p.x,p.y,8,'#ff7b7b',150,.4,4);
-  if(p.hp<=0){if(g.mode==='tut'){p.hp=1;return}p.hp=0;finish('dead')}
+  if(p.hp<=0){if(g.mode==='tut'){p.hp=1;return}p.hp=0;if(g.net)netDown();else finish('dead')}
 }
 function explode(x,y,rad,dmg,col){
   FX.push({k:'ring',x,y,r:6,max:rad,t:0,life:.3,c:col||'#ffb347'});
@@ -1380,7 +1387,8 @@ function updEnemies(dt){
       else if(e.warn>0){e.warn-=dt;sm=0;e.flash=.05;if(e.warn<=0)e.dsh=.65}
       else{e.ac-=dt;if(e.ac<=0){e.ac=e.king?5:7;e.warn=.8;text(e.x,e.y-e.r-16,'つっこむぞ！','#ff5a5a',22);glowRing(e.x,e.y,e.r*2.4,'#ff5a5a',.8)}}
     }
-    let dx=p.x-e.x,dy=p.y-e.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+    let tx=p.x,ty=p.y;if(g.net&&g.net.sync){const t=netNearPl(e.x,e.y);tx=t[0];ty=t[1]}   // 👫 いちばん ちかい ひとを おいかける
+    let dx=tx-e.x,dy=ty-e.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
     let mx=dx*e.spd*sm,my=dy*e.spd*sm;
     if(e.ty==='bat'||e.ty==='moth'){const w=Math.sin(e.t*5+e.ph)*60;mx+=-dy*w;my+=dx*w}
     else if(e.ty==='spider'){const w=(Math.sin(e.t*3+e.ph)>0?1:-1)*70;mx+=-dy*w;my+=dx*w}
@@ -1389,7 +1397,7 @@ function updEnemies(dt){
     if(e.burn>0){e.burn-=dt;e.bt-=dt;if(e.bt<=0){e.bt=.5;hurt(e,e.bd*.5,0,0,0,'#ff9a3c',true);if(PT.length<470)PT.push({x:e.x,y:e.y-e.r,vx:rnd(-20,20),vy:-50,t:0,life:.4,s:5,c:'#ff9a2a',g:0,fire:true})}}
     if(e.dead)continue;
     if(!e.boss&&d>Math.hypot(VW,VH)+450){const[x,y]=ringPos();e.x=x;e.y=y}
-    if(d<e.r+11){hitPlayer(e.dmg);e.kx-=dx*140*e.kbr;e.ky-=dy*140*e.kbr}
+    if((g.net&&g.net.sync?Math.hypot(p.x-e.x,p.y-e.y):d)<e.r+11){hitPlayer(e.dmg);e.kx-=dx*140*e.kbr;e.ky-=dy*140*e.kbr}
     for(const a of g.allies){if(a.down>0||a.inv>0)continue;const ax=a.x-e.x,ay=a.y-e.y;
       if(ax*ax+ay*ay<(e.r+10)*(e.r+10)){const dd=Math.max(1,Math.round(e.dmg*.7*(1-a.def)));a.hp-=dd;a.inv=.6;text(a.x,a.y-26,'-'+dd,'#ffb0b0',13);
         if(a.hp<=0){a.hp=0;a.down=12;part(a.x,a.y,10,'#cccccc',120,.5,4);text(a.x,a.y-30,'たおれた…','#dddddd',13)}}}
@@ -1416,6 +1424,7 @@ function update(dt){
   if(keys.w||keys.arrowup)iy-=1;if(keys.s||keys.arrowdown)iy+=1;
   if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,l=Math.hypot(dx,dy);
     if(l>10){const f=Math.min(1,(l-10)/45);ix=dx/l*f;iy=dy/l*f}}
+  if(g.net&&(st!=='play'||p.down)){ix=0;iy=0;if(st!=='play')p.inv=Math.max(p.inv,.5)}   // 👫 カードを えらんでいる あいだも せかいは うごく（そのかんは むてき）
   const il=Math.hypot(ix,iy);
   if(il>1){ix/=il;iy/=il}
   // なめらかに うごく（きゅうに とまったり ふるえたり しない）
@@ -1429,25 +1438,26 @@ function update(dt){
   if(g.regen>0&&p.hp<p.mh)p.hp=Math.min(p.mh,p.hp+p.mh*g.regen/100*dt);
   p.inv=Math.max(0,p.inv-dt);
   // spawn
-  g.sp-=dt;
+  const gs=g.net&&g.net.sync&&!g.net.host;   // 👫 いっしょに のゲスト：てきは ホストが つくる
+  g.sp-=dt;if(gs)g.sp=9;
   if(g.sp<=0){
     if(g.mode==='tut'){g.sp=1.1;if(g.tut.step>=2&&E.length<10)spawnRegular()}
     else if(g.mode==='rush'){g.sp=.05;for(let i=0;i<5&&E.length<MAXE;i++)spawnRegular()}
     else{g.sp=Math.max(.09,1.05-g.T*.0016);const n=1+Math.floor(g.T/100);
       for(let i=0;i<n&&E.length<MAXE;i++)spawnRegular()}}
-  if(g.bi<g.bosses.length&&g.T>=g.bosses[g.bi].t){spawnBoss(g.bosses[g.bi]);g.bi++}
-  if(g.mids&&g.mi<g.mids.length&&g.T>=g.mids[g.mi]){spawnMid();g.mi++}
-  if(g.swarmOn&&g.T>=g.swarm&&g.T<g.goal-30){g.swarm+=55;   // 🦇 こうもりの むれ：だいたい 100〜300たい（じかんが たつほど おおく）
+  if(!gs&&g.bi<g.bosses.length&&g.T>=g.bosses[g.bi].t){spawnBoss(g.bosses[g.bi]);g.bi++}
+  if(!gs&&g.mids&&g.mi<g.mids.length&&g.T>=g.mids[g.mi]){spawnMid();g.mi++}
+  if(!gs&&g.swarmOn&&g.T>=g.swarm&&g.T<g.goal-30){g.swarm+=55;   // 🦇 こうもりの むれ：だいたい 100〜300たい（じかんが たつほど おおく）
     const lo=Math.min(200,100+Math.floor(g.T/3)),n=Math.round(rnd(lo,300)),k=2+Math.floor(Math.random()*3),d0=Math.hypot(VW,VH)/2+60,a0=rnd(0,6.283);
     let c=0;for(let i=0;i<n&&E.length<MAXE+320;i++){const a=a0+(i%k)/k*6.283+rnd(-.35,.35),d=d0+rnd(0,260);mk('bat',p.x+Math.cos(a)*d,p.y+Math.sin(a)*d);c++}
-    banner(`🦇 こうもりの むれが きた！（${c}たい）`,'#ffb347')}
-  if(g.mode!=='tut'&&g.mode!=='rush')updEvents(dt);
+    bnAll(`🦇 こうもりの むれが きた！（${c}たい）`,'#ffb347')}
+  if(g.mode!=='tut'&&g.mode!=='rush'&&!gs)updEvents(dt);
   if(g.maxN>0&&PT.length<470&&Math.random()<.25*g.maxN){const a=rnd(0,6.28);PT.push({x:p.x+Math.cos(a)*22,y:p.y-6+Math.sin(a)*26,vx:0,vy:-50,t:0,life:.6,s:3,c:'#ffe27a',g:0,add:true})}
   buildGrid();
-  updEnemies(dt);
+  if(gs)netGuestEnemies(dt);else updEnemies(dt);
   updAllies(dt);
   for(const k in g.sk){const s=g.sk[k];if(s.bo&&s.t>0)s.t-=dt*g.cdm*s.bo}   // 4かいめ・5かいめ：わざが はやく でる
-  updSkills(dt*g.cdm);
+  if(!p.down)updSkills(dt*g.cdm);
   updProj(dt);
   updX(dt);
   updGF(dt);
@@ -1456,11 +1466,12 @@ function update(dt){
   updVisual(dt);
   let w=0;for(let i=0;i<E.length;i++)if(!E[i].dead)E[w++]=E[i];E.length=w;
   // level up
-  while(g.xp>=g.need){g.xp-=g.need;g.lv++;g.need=4+g.lv*3;g.pending++;p.mh+=3;p.hp=Math.min(p.mh,p.hp+8)}
+  while(g.xp>=g.need){g.xp-=g.need;g.lv++;g.need=4+g.lv*3;g.pending++;if(g.net&&g.net.kind==='vs')netAtk(g.lv);p.mh+=3;p.hp=Math.min(p.mh,p.hp+8)}
   if(g.mode==='rush')g.pending=0;
-  if(g.pending>0&&st==='play')openLevelUp();
+  if(g.pending>0&&st==='play'&&!p.down)openLevelUp();
   if(g.tut)updTut(dt);
   if((g.lxT+=dt)>=4){g.lxT=0;flushLXP()}
+  if(g.net)netTick(dt);
   if(g.T>=g.goal&&!g.done){finish('clear')}
 }
 function flushLXP(){const g=G;if(g&&g.lxp>0){const n=g.lxp;g.lxp=0;addXP(n)}}
@@ -1475,6 +1486,7 @@ function finish(kind){
   const g=G;if(g.done)return;
   g.done=true;g.clear=(kind==='clear');
   flushLXP();
+  if(g.net)netFinish(kind);
   $('skipbtn').classList.remove('on');
   if(g.mode==='rush'){$('pbtn').classList.remove('on');hideAll();joy=null;const k=g.kills;
     if(kind==='quit'){E.length=0;openMini();return}
@@ -1522,6 +1534,7 @@ function showResult(kind){
   {const nc=evoCostN(SV.evo.n+1);if(loadMeta().coins>=nc)ex+=`<p style="color:#7de3ff;font-weight:bold">🧬 コインが たまったよ！ ホームの「しんか」で つよく なれる（🪙${yen(nc)}）</p>`}
   if(g.first)ex+=`<p style="color:#ffd34d;font-weight:bold">🎁 はじめての クリア ほうび：🪙 +${yen(g.first.coin)}・💰 小判 +${g.first.koban}</p>`;
   if(g.mode==='story'&&kind==='clear')ex+=`<p>👴「${STORY[g.ch].outro}」</p>`;
+  if(g.net)ex=netResult(ex);
   $('r-extra').innerHTML=ex;
   show('o-result');
 }
@@ -1909,6 +1922,7 @@ function pick(id){
 function pause(){if(st!=='play')return;st='pause';joy=null;$('b-quit').textContent=G.mode==='tut'?'チュートリアルを スキップ':'あきらめる（コインは もらえる）';show('o-pause')}
 function resume(){if(st!=='pause')return;hideAll();st='play'}
 $('b-start').addEventListener('click',openMode);
+$('b-friend').addEventListener('click',openFriends);
 $('b-combo').addEventListener('click',openCombo);
 $('b-again').addEventListener('click',()=>startRun(G.mode,G.ch));
 $('b-home').addEventListener('click',showTitle);
@@ -1931,8 +1945,8 @@ addEventListener('keydown',e=>{
   if(k.startsWith('arrow')||k===' ')e.preventDefault();
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(st==='play')pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play')pause()});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(st==='play'&&!(G&&G.net))pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&st==='play'&&!(G&&G.net))pause()});
 addEventListener('pagehide',()=>{if(G&&!G.done&&(st==='play'||st==='pause'||st==='levelup'))finish('silent')});
 cv.addEventListener('pointerdown',e=>{
   if(st!=='play'||joy)return;
@@ -2038,7 +2052,7 @@ function awaken(k){
   o.onclick=end;setTimeout(end,3400);
 }
 function drawHero(){
-  const p=G.p;
+  const p=G.p;if(p.down)ctx.globalAlpha=.4;
   drawBody(p.x,p.y,p.fx,p.fy,p.moving,1,COS[SV.eq.me.c]||COS.normal,p.inv,p.wp);ctx.globalAlpha=1;
   if(G.maxN>0){glowDot(p.x,p.y-6,30+Math.sin(G.T*5)*3+G.maxN*3,'#ffd34d',.16+Math.min(.18,G.maxN*.03))}
   // shield bubble
@@ -2438,6 +2452,7 @@ function drawHUD(){
   if(bs){const bw=Math.min(300,W-40);bar(W/2-bw/2,56,bw,12,bs.hp/bs.mh,'#ff5a5a');stxt(bs.bname,W/2,78,13,'#ffb3b3','center')}
   // banner
   if(g.banner){const b=g.banner,a=Math.min(1,b.t*4,(3-b.t)*2);ctx.globalAlpha=Math.max(0,a);stxt(b.s,W/2,H*.28+(1-Math.min(1,b.t*5))*-20,clamp(W/16,18,30),b.col,'center');ctx.globalAlpha=1}
+  if(g.net)drawNetHUD();
   // joystick
   if(joy){
     ctx.beginPath();ctx.arc(joy.ox,joy.oy,55,0,6.3);ctx.fillStyle='rgba(255,255,255,.1)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=3;ctx.stroke();
@@ -2456,7 +2471,7 @@ function draw(){
   const g=G,p=g.p;
   const menuish=st==='title'||st==='menu';
   if(menuish){camX=p.x+Math.cos(camT*.3)*60;camY=p.y+Math.sin(camT*.2)*40}
-  else{const k=1-Math.exp(-sdt*7);camX+=(p.x+p.vx*.22-camX)*k;camY+=(p.y+p.vy*.22-camY)*k}   // カメラは ほんの すこし おくれて ついてくる
+  else{const k=1-Math.exp(-sdt*7),ct=g.net&&p.down?netSpec():p;camX+=(ct.x+ct.vx*.22-camX)*k;camY+=(ct.y+ct.vy*.22-camY)*k}   // カメラは ほんの すこし おくれて ついてくる
   // ゆれは なめらかに（ガタガタ しないように）
   const sx=g.shake>0?Math.sin(g.T*61)*g.shake*.6:0,sy=g.shake>0?Math.cos(g.T*47)*g.shake*.6:0;
   const cx=camX+sx,cy=camY+sy;
@@ -2475,6 +2490,7 @@ function draw(){
   let heroDone=false;
   for(const e of vis){if(!heroDone&&e.y>p.y){drawHero();heroDone=true}drawEnemy(e)}
   if(!heroDone)drawHero();
+  if(g.net)drawPeers();
   if(!menuish){for(const a of g.allies)drawAlly(a);drawMirrors()}
   drawDusk();
   skGlow(1);
@@ -2501,13 +2517,249 @@ function titleZ(dt){
   for(const e of E){e.t+=dt;const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1,r=110+(e.ph%1)*60;
     const sp=d>r?e.spd*.6:0;e.x+=dx/d*sp*dt+(-dy/d)*14*dt;e.y+=dy/d*sp*dt+(dx/d)*14*dt}
 }
+/* ================= 👫 ともだちと あそぶ（オンライン） =================
+   🤝 いっしょに：ホストが てきを うごかす。ゲストは じぶんの わざで てきを うって、ダメージを ホストに おくる
+   ⚔️ たいせん：ふたりとも じぶんの せかいで あそんで、じかん・たおした かず・HPを みせあう */
+const NETURL=()=>localStorage.getItem('lumi-chat-url')||'https://lumiteria-chat.lumiteria.workers.dev/chat';
+let NET=null,NEWQ=[],NKILL=[],NHIT=[];
+const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function netProf(){try{const p=JSON.parse(localStorage.getItem('lumiteria-profile')),k=JSON.parse(localStorage.getItem('lumi-chatkey'));
+  if(p&&p.no&&typeof k==='string'&&k)return{no:p.no,nick:p.nick||'ともだち',icon:p.icon||'🙂',key:k}}catch(e){}return null}
+function netSend(o){if(NET&&NET.ws&&NET.ws.readyState===1)try{NET.ws.send(JSON.stringify(o))}catch(e){}}
+function netClose(){const N=NET;if(!N)return;N.gone=true;clearInterval(N.pingI);try{N.ws.close()}catch(e){}if(NET===N)NET=null}
+const KIND_NM={coop:'🤝 いっしょに',vs:'⚔️ たいせん'};
+/* ---- ともだちの いちらん ---- */
+async function openFriends(){
+  netClose();
+  const pf=netProf();
+  if(!pf){menu(`<h2>👫 ともだちと あそぶ</h2><p>さきに ルミテリアの <b>💬 チャット</b>で ともだちを つくってね！</p><p class="small">ルミテリア（タイトルがめん）→ 💬 チャット で プロフィールを つくって、ともだちを ふやそう。ふえたら また ここに きてね。</p><p><a class="btn" href="world.html">🌍 ルミテリアへ</a></p>`+back());return}
+  menu(`<h2>👫 ともだちと あそぶ</h2><p class="small">ともだちと いっしょに たたかったり、たいせんできるよ！（さいだい 4にん・MPは つかわないよ）</p>
+    <p><button class="btn" data-host="coop">🏠 へやを ひらく<br><small>🤝 いっしょに たたかう</small></button>
+    <button class="btn" data-host="vs">🏠 へやを ひらく<br><small>⚔️ たいせん</small></button></p>
+    <h3 style="margin:10px 0 4px">🟢 ともだちの へや</h3><div id="nf-list" class="small">よみこみちゅう…</div>`+back());
+  on('[data-host]',d=>netConnect(pf.no,d.host));
+  const el=$('nf-list');let d;
+  try{const r=await fetch(NETURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({me:pf.no,nick:pf.nick,icon:pf.icon,key:pf.key,op:'hello'})});if(!r.ok)throw 0;d=await r.json()}
+  catch(e){if(el.isConnected)el.innerHTML='📡 つながらなかったよ。インターネットを たしかめて もういちど ひらいてね。';return}
+  if(!el.isConnected)return;
+  const fr=(d&&d.friends)||[];
+  if(!fr.length){el.innerHTML='まだ ともだちが いないよ。ルミテリアの 💬 チャットで ともだちを ふやしてね！';return}
+  fr.sort((a,b)=>((b.live||[]).includes('surv')|0)-((a.live||[]).includes('surv')|0));
+  el.innerHTML=fr.map(f=>{const lv=(f.live||[]).includes('surv');
+    return `<div class="combo" style="align-items:center"><div class="cx">${escH(f.icon||'🙂')}</div><div style="flex:1"><b>${escH(f.nick)}</b><div class="small">${lv?'🟢 あそんでる！':'⚪ いまは へやが ないよ'}</div></div>${lv?`<button class="btn" style="margin:0;padding:8px 14px;font-size:15px" data-join="${escH(f.no)}">はいる</button>`:''}</div>`}).join('');
+  on('[data-join]',d=>netConnect(d.join,'coop'));
+}
+/* ---- つなぐ ---- */
+function netConnect(hostNo,kind){
+  const pf=netProf();if(!pf)return openFriends();
+  netClose();
+  const url=NETURL().replace(/^http/,'ws').replace(/\/chat$/,'/play')+'?me='+encodeURIComponent(pf.no)+'&key='+encodeURIComponent(pf.key)+'&host='+encodeURIComponent(hostNo)+'&mode=surv';
+  const N=NET={ws:null,pf,hostNo,host:hostNo===pf.no,kind:kind||'coop',members:[],peers:{},ok:false,gone:false,lobby:true};
+  menu(`<h2>👫 ともだちと あそぶ</h2><p>つないでいるよ… 📡</p><p><button class="btn sub" id="nl-x">やめる</button></p>`);$('nl-x').onclick=()=>{netClose();openFriends()};
+  let ws;try{ws=new WebSocket(url)}catch(e){netLost('つながらなかったよ');return}
+  N.ws=ws;
+  N.pingI=setInterval(()=>netSend({t:'ping'}),20000);
+  setTimeout(()=>{if(NET===N&&!N.ok)netLost('へやに はいれなかったよ（ともだちの へやが ひらいているか たしかめてね）')},9000);
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(NET===N)netMsg(m)};
+  ws.onclose=()=>{if(NET===N&&!N.gone)netLost(N.ok?'つながりが きれたよ':'へやに はいれなかったよ（ともだちの へやが ひらいているか たしかめてね）')};
+  ws.onerror=()=>{};
+}
+function netPeerAdd(m){
+  const N=NET;if(!N||m.no===N.pf.no)return;
+  const q=N.peers[m.no]||(N.peers[m.no]={no:m.no,x:null,y:null,tx:null,ty:null,vx:0,vy:0,wp:0,hp:100,mh:100,rvT:0});
+  q.nick=m.nick||'ともだち';q.icon=m.icon||'🙂';q.left=false;return q;
+}
+function netMsg(m){
+  const N=NET,g=G;
+  switch(m.t){
+  case 'welcome':N.ok=true;N.hostNo=m.host||N.hostNo;N.host=N.hostNo===N.pf.no;N.members=[{no:N.pf.no,nick:N.pf.nick,icon:N.pf.icon,host:N.host},...(m.members||[]).filter(x=>x.no!==N.pf.no)];for(const x of m.members||[])if(x.no!==N.pf.no)netPeerAdd(x);/* サーバーの members は じぶんいがい */if(N.host)netSend({t:'kind',k:N.kind});if(N.lobby)lobby();break;
+  case 'join':{const i=N.members.findIndex(x=>x.no===m.m.no);if(i<0)N.members.push(m.m);else N.members[i]=m.m;const q=netPeerAdd(m.m);
+    if(N.host)netSend({t:'kind',k:N.kind});
+    if(N.lobby)lobby();else if(q)toast2('👫 '+escH(q.nick)+' が きたよ！');break}
+  case 'leave':{N.members=N.members.filter(x=>x.no!==m.no);const q=N.peers[m.no];if(q){q.left=true;if(!N.lobby)toast2('👋 '+escH(q.nick)+' が ぬけたよ')}
+    if(N.lobby)lobby();break}
+  case 'closed':netLost(m.why||'へやが しまったよ');break;
+  case 'kind':if(!N.host&&KIND_NM[m.k]){N.kind=m.k;if(N.lobby)lobby()}break;
+  case 'start':if(N.lobby&&st==='menu'&&!N.host){N.lobby=false;N.kind=m.kind==='vs'?'vs':'coop';startNetRun(N.kind)}break;
+  }
+  if(!g||!g.net||g.done||NET!==N||N.lobby)return;
+  const n=g.net,q=N.peers[m.from];
+  switch(m.t){
+  case 'ps':if(!q)break;{q.tx=m.x;q.ty=m.y;if(q.x==null||!q.got){q.x=m.x;q.y=m.y;q.got=1}q.a=m.a||0;q.mv=m.mv;q.hp=m.h;q.mh=m.m||100;
+    if(m.d&&!q.d&&n.kind==='coop')toast2('💤 '+escH(q.nick)+' が たおれた！ ちかづいて たすけよう！');
+    q.d=m.d;q.l=m.l;q.k=m.k;q.c=m.c;q.T=m.T;if(m.dn)q.dn=1}break;
+  case 'nw':if(n.sync&&!n.host)for(const r of m.r||[])netMkE(r);break;
+  case 'kl':if(n.sync&&!n.host)for(const id of m.i||[]){const e=g.nmap.get(id);if(e&&!e.dead){e.hp=0;killE(e)}}break;
+  case 'sn':if(n.sync&&!n.host){
+    if(Math.abs(g.T-m.T)>.6)g.T=m.T;else g.T+=(m.T-g.T)*.2;
+    const a=m.e||[];for(let i=0;i+3<a.length;i+=4){const e=g.nmap.get(a[i]);if(e&&!e.dead){e.nx=a[i+1];e.ny=a[i+2];if(a[i+3]<e.hp)e.hp=a[i+3]}}}break;
+  case 'ht':if(n.sync&&n.host)for(const h of m.h||[]){const e=g.nmap.get(h[0]);if(!e||e.dead)continue;
+    e.hp-=h[1];e.flash=.09;e.stg=Math.max(e.stg,e.boss?.05:.14);e.sq=.14;e.kx+=h[2]*e.kbr;e.ky+=h[3]*e.kbr;
+    if(PT.length<440)part(e.x,e.y,2,'#9be8ff',130,.25,3,0,true);if(TX.length<40)text(e.x,e.y-e.r,''+h[1],'#9be8ff',13);
+    if(e.hp<=0)killE(e)}break;
+  case 'bn':if(n.sync&&!n.host)banner(m.s,m.c);break;
+  case 'rv':if(n.kind==='coop'&&m.to===N.pf.no&&g.p.down){const p=g.p;p.down=false;p.hp=Math.ceil(p.mh*.5);p.inv=2.5;banner('🙌 ふっかつ！ ありがとう！','#7dff9a');part(p.x,p.y,24,'#7dff9a',240,.7,5,0,true);glowRing(p.x,p.y,120,'#7dff9a',.5,true);n.ps=0}break;
+  case 'atk':if(n.kind==='vs'&&q){const c=Math.min(10,m.n|0);for(let i=0;i<c&&E.length<MAXE+60;i++)spawnRegular();banner('⚔️ '+q.nick+' の レベルアップで てきが '+c+'ひき きた！','#ff9a6b')}break;
+  case 'vd':if(q){q.dn=1;q.T=m.T;q.k=m.k;q.alive=!!m.a;if(n.kind==='vs')toast2((m.a?'🏁 ':'💫 ')+escH(q.nick)+(m.a?' は さいごまで いきのこった！':' が たおれた！（'+fmt(m.T)+'）'))}break;
+  }
+}
+function netLost(why){
+  const N=NET;if(!N)return;
+  if(G&&G.net&&!G.done&&(st==='play'||st==='pause'||st==='levelup')){toast2('👫 '+escH(why));const p=G.p;N.gone=true;finish(p.down?'dead':(G.T>=G.goal-5?'clear':'quit'));return}
+  const lob=N.lobby;netClose();
+  if(lob&&st==='menu')menu(`<h2>👫 ともだちと あそぶ</h2><p>😢 ${escH(why)}</p><p><button class="btn" id="nl-b">もどる</button></p>`),$('nl-b').onclick=openFriends;
+}
+/* ---- まちあいしつ ---- */
+function lobby(){
+  const N=NET;if(!N||!N.lobby||st!=='menu'&&st!=='title')return;
+  const ppl=N.members.map(m=>`<div class="combo" style="align-items:center"><div class="cx">${escH(m.icon||'🙂')}</div><div><b>${escH(m.nick)}</b>${m.host?' 👑':''}${m.no===N.pf.no?'（あなた）':''}</div></div>`).join('');
+  const ready=N.members.length>=2;
+  menu(`<h2>👫 まちあいしつ</h2><p><b>${KIND_NM[N.kind]}</b>　<span class="small">${N.members.length} / 4 にん</span></p>${ppl}
+    ${N.host?`<p class="small">あそびかた：</p><p><button class="btn ${N.kind==='coop'?'':'sub'}" data-k="coop">🤝 いっしょに</button><button class="btn ${N.kind==='vs'?'':'sub'}" data-k="vs">⚔️ たいせん</button></p>
+    <p class="small">${N.kind==='coop'?'🤝 おなじ ばしょで みんなで てきを たおそう！ たおれた ともだちは ちかづくと たすけられるよ。':'⚔️ それぞれの せかいで あそんで、いきのこった ほうが かち！ レベルアップすると あいてに てきを おくるよ。'}</p>
+    <p><button class="btn big" id="nl-go" ${ready?'':'disabled style="opacity:.5"'}>▶ スタート！</button></p>${ready?'':'<p class="small">ともだちが はいるのを まっているよ… 🟢（ともだちは 「ともだちの へや」から はいるよ）</p>'}`
+    :`<p>ホストが スタートするのを まってね… ⏳</p>`}
+    <p><button class="btn sub" id="nl-x">🚪 でる</button></p>`);
+  on('[data-k]',d=>{N.kind=d.k;netSend({t:'kind',k:N.kind});lobby()});
+  const go=$('nl-go');if(go&&ready)go.onclick=()=>{if(N.members.length<2)return;N.lobby=false;netSend({t:'start',seed:Math.floor(Math.random()*1e9),kind:N.kind});startNetRun(N.kind)};
+  $('nl-x').onclick=()=>{netClose();openFriends()};
+}
+/* ---- ゲームを はじめる ---- */
+function startNetRun(kind){
+  const N=NET;if(!N)return;
+  G=newG('normal');G.allies=[];
+  G.net={kind,host:N.host,sync:kind==='coop',peers:N.peers,ps:0,sn:0,ht:0};G.nid=0;G.nmap=new Map();
+  NEWQ=[];NKILL=[];NHIT=[];
+  E=[];P=[];D=[];PT=[];FP=[];TX=[];FX=[];BH=[];WH=[];X=[];CP=[];camX=0;camY=0;joy=null;
+  const ids=N.members.map(m=>m.no).sort(),my=ids.indexOf(N.pf.no);
+  G.p.x=(my-(ids.length-1)/2)*50;camX=G.p.x;
+  ids.forEach((no,i)=>{const q=N.peers[no];if(q){q.x=q.tx=(i-(ids.length-1)/2)*50;q.y=q.ty=0;q.d=0;q.dn=0;q.hp=q.mh=100;q.k=0;q.l=1;q.T=0;q.alive=false;q.got=0;q.rvT=0}});
+  st='levelup';
+  showCards('さいしょの スキルを えらぼう',kind==='coop'?'ともだちと いっしょに たたかおう！（えらんでいる あいだも せかいは うごくよ）':'たいせん スタート！ ともだちより ながく いきのころう！',['knife','rocket','plate']);
+}
+/* ---- まいフレーム ---- */
+function netNearPl(x,y){   // いちばん ちかい いきている ひと
+  const p=G.p;let bx=p.x,by=p.y,bd=p.down?1e18:(p.x-x)*(p.x-x)+(p.y-y)*(p.y-y);
+  for(const no in G.net.peers){const q=G.net.peers[no];if(q.left||q.d||q.x==null)continue;const d=(q.x-x)*(q.x-x)+(q.y-y)*(q.y-y);if(d<bd){bd=d;bx=q.x;by=q.y}}
+  return[bx,by];
+}
+function netRandPl(){
+  const p=G.p,a=p.down?[]:[p];for(const no in G.net.peers){const q=G.net.peers[no];if(!q.left&&!q.d&&q.x!=null)a.push(q)}
+  return a.length?a[irnd(0,a.length-1)]:p;
+}
+function netSpec(){for(const no in G.net.peers){const q=G.net.peers[no];if(!q.left&&!q.d&&q.x!=null)return{x:q.x,y:q.y,vx:0,vy:0}}return G.p}
+function netRec(e){const hp=Math.ceil(e.hp),mh=Math.ceil(e.mh),x=Math.round(e.x),y=Math.round(e.y),d=Math.round(e.dmg);
+  return e.boss?{i:e.id,ty:e.ty,x,y,h:hp,m:mh,d,r:e.r,c:e.col,xp:e.xp,b:1|(e.mid?2:0)|(e.king?4:0),n:e.bname,k:e.kbr}:[e.id,e.ty,x,y,hp,mh,d]}
+function netMkE(r){
+  const g=G;let id,ty,x,y,hp,mh,o;
+  if(Array.isArray(r)){[id,ty,x,y,hp,mh]=r;o={id,hp,dmg:r[6]}}
+  else{id=r.i;ty=r.ty;x=r.x;y=r.y;hp=r.h;mh=r.m;o={id,hp,dmg:r.d,r:r.r,col:r.c,xp:r.xp,boss:true,mid:!!(r.b&2),king:!!(r.b&4),bname:r.n,kbr:r.k,ac:99,warn:0,dsh:0,rage:0}}
+  if(!TY[ty]||g.nmap.has(id))return;
+  const e=mk(ty,x,y,o);e.mh=mh;e.nx=x;e.ny=y;g.nmap.set(id,e);
+}
+function netGuestEnemies(dt){   // ゲスト：てきは ホストの いちへ なめらかに うごく
+  const g=G,p=g.p,k=1-Math.exp(-dt*12);
+  for(const e of E){if(e.dead)continue;
+    if(e.frz>0){e.frz-=dt;if(e.flash>0)e.flash-=dt;if(e.sq>0)e.sq-=dt;continue}
+    e.t+=dt;if(e.flash>0)e.flash-=dt;if(e.pt>0)e.pt-=dt;if(e.sq>0)e.sq-=dt;if(e.psn>0)e.psn-=dt;if(e.slow>0)e.slow-=dt;if(e.stg>0)e.stg-=dt;
+    if(e.nx!=null){e.x+=(e.nx-e.x)*k;e.y+=(e.ny-e.y)*k}
+    if(e.burn>0){e.burn-=dt;e.bt-=dt;if(e.bt<=0){e.bt=.5;hurt(e,e.bd*.5,0,0,0,'#ff9a3c',true)}}
+    if(e.dead)continue;
+    if(!p.down&&Math.hypot(p.x-e.x,p.y-e.y)<e.r+11)hitPlayer(e.dmg);
+  }
+}
+function netTick(dt){
+  const g=G,n=g.net,p=g.p;if(!NET||g.done)return;
+  const kk=1-Math.exp(-dt*12);
+  for(const no in n.peers){const q=n.peers[no];if(q.left||q.tx==null)continue;q.x+=(q.tx-q.x)*kk;q.y+=(q.ty-q.y)*kk;if(q.mv)q.wp+=dt*11}
+  // じぶんの ようす
+  if((n.ps-=dt)<=0){n.ps=.1;
+    netSend({t:'ps',x:Math.round(p.x),y:Math.round(p.y),a:Math.round(Math.atan2(p.fy,p.fx)*100)/100,mv:p.moving?1:0,h:Math.ceil(p.hp),m:p.mh,d:p.down?1:0,l:g.lv,k:g.kills,c:SV.eq.me.c,T:Math.floor(g.vsDone?g.vsT:g.T),dn:g.vsDone?1:0})}
+  if(n.sync&&n.host&&(n.sn-=dt)<=0){n.sn=.1;netFlushHost()}
+  if(n.sync&&!n.host&&(n.ht-=dt)<=0){n.ht=.1;if(NHIT.length)netSend({t:'ht',h:NHIT.splice(0,60)})}
+  const peers=Object.values(n.peers).filter(q=>!q.left);
+  if(n.kind==='coop'){
+    // たおれた ともだちに ちかづいて 2.5びょう → ふっかつ
+    for(const q of peers){if(q.d&&!p.down&&q.x!=null){if(Math.hypot(p.x-q.x,p.y-q.y)<60){q.rvT+=dt;if(q.rvT>=2.5){q.rvT=-3;netSend({t:'rv',to:q.no});text(q.x,q.y-40,'🙌 ふっかつ！','#7dff9a',18)}}else if(q.rvT>0)q.rvT=0}else if(q.rvT>0)q.rvT=0}
+    if(p.down&&peers.every(q=>q.d||q.left)&&!g.done){finish('dead');return}
+  }else{
+    if(g.vsDone&&peers.every(q=>q.dn||q.left)&&!g.done)finish('dead');
+  }
+}
+function netFlushHost(){   // ホスト：あたらしい てき・たおした てき・いちを ゲストへ
+  const g=G;
+  while(NEWQ.length){const part=NEWQ.splice(0,40).filter(e=>!e.dead).map(netRec);if(part.length)netSend({t:'nw',r:part})}
+  if(NKILL.length)netSend({t:'kl',i:NKILL.splice(0)});
+  const pl=[[g.p.x,g.p.y]];for(const no in g.net.peers){const q=g.net.peers[no];if(!q.left&&q.x!=null)pl.push([q.x,q.y])}
+  const a=[],rx=VW*1.6+200,ry=VH*1.6+200;
+  for(const e of E){if(e.dead||!e.id)continue;let ok=false;for(const q of pl)if(Math.abs(e.x-q[0])<rx&&Math.abs(e.y-q[1])<ry){ok=true;break}
+    if(!ok)continue;a.push(e.id,Math.round(e.x),Math.round(e.y),Math.ceil(e.hp));if(a.length>=880)break}
+  netSend({t:'sn',T:Math.round(g.T*10)/10,e:a});
+}
+function netDown(){
+  const g=G,p=g.p;p.hp=0;p.down=true;p.vx=p.vy=0;g.net.ps=0;
+  part(p.x,p.y,24,'#cccccc',200,.7,5);shake(6);
+  if(g.net.kind==='vs'){g.vsDone=true;g.vsT=g.T;banner('💫 たおれた！ ともだちの けっかを まっているよ…','#ffb347');netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:0})}
+  else banner('💤 たおれた！ ともだちが たすけに くるのを まとう！','#ffb347');
+}
+function netAtk(lv){const n=Math.min(10,2+Math.floor(lv/3));netSend({t:'atk',n})}
+/* ---- おわり ---- */
+function netFinish(kind){
+  const g=G,n=g.net,N=NET;if(!N)return;
+  if(n.kind==='vs'){
+    if(!g.vsDone){g.vsDone=true;g.vsT=g.T;netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:kind==='clear'?1:0})}
+    else if(kind==='clear')netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:1});
+    const L=[{me:1,nick:N.pf.nick,icon:N.pf.icon,alive:kind==='clear',T:g.vsT,k:g.kills}];
+    for(const no in n.peers){const q=n.peers[no];if(q.left&&!q.dn)continue;L.push({nick:q.nick,icon:q.icon,alive:q.dn?!!q.alive:true,T:q.T|0,k:q.k|0,wait:!q.dn})}
+    L.sort((a,b)=>(b.alive-a.alive)||(a.alive?b.k-a.k:(b.T-a.T)||(b.k-a.k)));
+    g.vsList=L;
+  }else netSend({t:'ps',x:0,y:0,h:0,m:1,d:1,l:g.lv,k:g.kills,c:SV.eq.me.c,T:Math.floor(g.T)});
+  setTimeout(()=>{if(NET===N)netClose()},kind==='silent'?0:2500);   // ともだちに さいごの ようすが とどくまで すこし まつ
+}
+function netResult(ex){
+  const g=G,n=g.net;let h='';
+  if(g.vsList){
+    const r=g.vsList.findIndex(x=>x.me)+1,win=r===1&&g.vsList.length>1;
+    $('r-ico').textContent=win?'🏆':'⚔️';$('r-title').textContent=win?'たいせん かち！ おめでとう！':'たいせん '+r+'い';
+    h+='<h3 style="margin:8px 0 4px">⚔️ たいせんの けっか</h3>'+g.vsList.map((x,i)=>`<div class="combo" style="align-items:center${x.me?';border-color:#ffd34d':''}"><div class="cx">${['🥇','🥈','🥉','4️⃣'][i]||''}</div><div><b>${escH(x.icon)} ${escH(x.nick)}</b>${x.me?'（あなた）':''}<div class="small">${x.alive?'🏁 さいごまで いきのこった':'💫 '+fmt(x.T)+' で たおれた'}・たおした ${x.k}${x.wait?'（まだ あそんでたよ）':''}</div></div></div>`).join('');
+  }else if(n.kind==='coop'){h+='<p style="color:#7de3ff;font-weight:bold">🤝 ともだちと いっしょに あそんだよ！</p>'}
+  return ex+h;
+}
+/* ---- え ---- */
+function drawPeers(){
+  const n=G.net;if(n.kind!=='coop')return;
+  for(const no in n.peers){const q=n.peers[no];if(q.left||q.x==null||!q.got)continue;
+    const C=COS[q.c]||COS.normal,a=q.a||0;
+    if(q.d)ctx.globalAlpha=.4;
+    drawBody(q.x,q.y,Math.cos(a),Math.sin(a),!!q.mv&&!q.d,1,C,0,q.wp);ctx.globalAlpha=1;
+    stxt((q.icon||'')+' '+q.nick,q.x,q.y-46,13,q.d?'#bbb':'#9be8ff','center');
+    if(q.d){stxt('💤 たすけて！',q.x,q.y-62,13,'#ffe27a','center');
+      if(q.rvT>0){ctx.beginPath();ctx.arc(q.x,q.y-6,34,-1.57,-1.57+6.283*Math.min(1,q.rvT/2.5));ctx.strokeStyle='#7dff9a';ctx.lineWidth=5;ctx.stroke()}}
+    else{const w=40;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(q.x-w/2-1,q.y+22,w+2,7);ctx.fillStyle='#7de3ff';ctx.fillRect(q.x-w/2,q.y+23,w*Math.max(0,Math.min(1,q.hp/q.mh)),5)}
+  }
+}
+function drawNetHUD(){
+  const g=G,n=g.net,p=g.p,vs=n.kind==='vs';let y=96;
+  for(const no in n.peers){const q=n.peers[no];if(q.left)continue;const x=W-176;
+    ctx.fillStyle='rgba(22,20,34,.78)';ctx.beginPath();ctx.roundRect(x,y,166,vs?46:30,9);ctx.fill();ctx.strokeStyle=q.d?'#888':'#7de3ff';ctx.lineWidth=2;ctx.stroke();
+    stxt((q.icon||'🙂')+' '+String(q.nick).slice(0,7)+(q.d?(vs&&q.dn?' 💫':' 💤'):''),x+7,y+10,12,'#fff');
+    bar(x+7,y+19,150,7,q.mh?Math.max(0,q.hp/q.mh):0,q.d?'#888':'#7de3ff');
+    if(vs)stxt('⏱'+fmt(q.T|0)+'　⚔️'+(q.k|0)+'　Lv'+(q.l|0),x+7,y+37,11,'#ffe27a');
+    y+=vs?52:36;
+    if(!vs&&!q.d&&q.x!=null){const sx=W/2+(q.x-camX)*Z,sy=H/2+(q.y-camY)*Z;
+      if(sx<24||sx>W-24||sy<70||sy>H-24){const ax=clamp(sx,26,W-26),ay=clamp(sy,76,H-26);
+        ctx.fillStyle='rgba(22,20,34,.8)';ctx.beginPath();ctx.arc(ax,ay,17,0,6.3);ctx.fill();ctx.strokeStyle='#7de3ff';ctx.lineWidth=2;ctx.stroke();
+        ctx.font='18px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(q.icon||'🙂',ax,ay+1)}}}
+  if(p.down)stxt(vs?'💫 ともだちの けっかを まっているよ…':'💤 たおれちゃった… ともだちが ちかづくと ふっかつ！',W/2,H*.62,clamp(W/28,14,20),'#ffe27a','center');
+}
+
 /* ---------- loop ---------- */
 let last=0,sdt=1/60;
 function frame(ts){
   requestAnimationFrame(frame);
   let dt=(ts-last)/1000;last=ts;if(!(dt>0))dt=.016;dt=Math.min(dt,.05);
   sdt+=(dt-sdt)*.3;dt=sdt;   // フレームの ばらつきを ならして ブレを へらす
-  if(st==='play')update(dt);
+  if(st==='play'||(G.net&&!G.done&&(st==='pause'||st==='levelup')))update(dt);
   else if(st==='dying'||st==='result'){updVisual(dt)}
   else if(st==='title'||st==='menu'){camT+=dt;if(st==='title')titleZ(dt)}
   try{draw()}catch(err){console.error(err)}

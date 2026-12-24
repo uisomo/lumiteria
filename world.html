@@ -2458,6 +2458,7 @@ function hitObj(o, power, byFriend) {
   bits(o.x, y+1, o.z, color, 5);
   if (o.hp > 0) return false;
   o.gone = true; placeObj(o); S.removed.push(o.id); bits(o.x, y+1.5, o.z, color, 14); addCoins(Math.round(2*coinRate()));
+  mpSend({ t:"rm", id:o.id });
   const pre = byFriend ? `🤝 ${esc(S.friendName)}：` : "";
   const bonus = k => Math.floor((meta.wlv||0) / 2) + (byFriend ? 0 : (S.job === k ? (k === "koufu" && o.kind === "ore" ? 1 : 2) : 0));
   if (o.kind === "tree" || o.kind === "pine") gain("wood", 3 + bonus("kikori") + scarce("wood"), pre);
@@ -2523,7 +2524,7 @@ function placeCurrent() {
   if (buildMode === "remove" || buildMode === "fold") {
     const b = nearestBuild(x, z, buildMode === "fold" ? isFold : null);
     if (!b) return toast(buildMode === "fold" ? "ちかくに しまえる 家や かぐが ないよ" : "ちかくに こわせる たてものが ないよ");
-    scene.remove(b.group); S.builds.splice(S.builds.indexOf(b),1); rebuildColliders();
+    scene.remove(b.group); S.builds.splice(S.builds.indexOf(b),1); rebuildColliders(); mpSend({ t:"unbuild", type:b.type, x:b.x, z:b.z });
     if (buildMode === "fold" || BUILDS[b.type].furn) { if (BUILDS[b.type].kind === "house") cnt("fold"); S.inv[b.type] = (S.inv[b.type]||0) + 1; bits(b.x, groundAt(b.x,b.z)+1, b.z, 0x6fb7c9, 16); toast(`🎒 ${BUILDS[b.type].name} を もちものに しまった（4 もちもの から また たてられる）`); return; }
     const c = { ...BUILDS[b.type].cost }; if (S.job === "daiku" && !BUILDS[b.type].fixed) for (const k in c) c[k] = Math.ceil(c[k]/2);
     dropMaterials(c, b.x, b.z);
@@ -2534,7 +2535,7 @@ function placeCurrent() {
   if (groundAt(x,z) < -.5 && buildMode !== "raise") return toast("水の 中には たてられないよ");
   pay(c);
   if (buildMode === "raise") { modifyTerrain(x, z, .7, 2.4); if (!canPay(costOf("raise"))) setBuild(null); return; }
-  const b = { type:buildMode, x, z, rot:buildRot, mine: BUILDS[buildMode].kind === "house" }; S.builds.push(b); placeBuild(b);
+  const b = { type:buildMode, x, z, rot:buildRot, mine: BUILDS[buildMode].kind === "house" }; S.builds.push(b); placeBuild(b); mpSend({ t:"build", b:{ type:b.type, x, z, rot:b.rot } });
   if (tuftIM) nearTufts(x, z, (BUILDS[buildMode].clear || 2.5) + 1, t => { t.hide = true; placeTuft(t); });
   if (BUILDS[buildMode].kind === "house") cnt("built"); if (BUILDS[buildMode].furn) cnt("furn");
   const clr = BUILDS[buildMode].clear || 2.5;
@@ -2663,7 +2664,7 @@ function renderInfo() {
 
 // ====== セーブ ======
 function save() {
-  if (!S) return;
+  if (!S || S.guest) return;   // 👫 ともだちの せかいは ホストの セーブに だけ のこる
   S.p = inside ? { x:outsideSpot.x, y:outsideSpot.y, z:outsideSpot.z } : { x:P.x, y:P.y, z:P.z };
   const data = { ...S, builds: S.builds.map(({ type,x,z,rot,mine,crop,label,stName,aTown }) => ({ type,x,z,rot,mine,crop,label,stName,aTown })), drops: drops.map(({ k,n,x,z }) => ({ k,n,x,z })) };
   if (!store.set(slotKey(S.slot), data)) toast("⚠️ セーブできなかった");
@@ -4916,6 +4917,7 @@ function frame(now) {
   if (running && !menuOpen) update(dt);
   else if (running && trainRide) trainRideTick(dt);
   if (running) updateTouchUI();
+  if (running && mp) mpTick(dt);
   if (running) renderer.render(inside === HEAVEN ? hvScene : inside ? inScene : scene, camera);
   requestAnimationFrame(frame);
 }
@@ -5343,6 +5345,7 @@ function showLoginBonus() {
   };
 }
 function showTitle() {
+  if (mp) mpClose(); if (S?.guest) S = null;   // 👫 タイトルに もどったら へやから ぬける
   if (!profile) return showProfile(true, showTitle);
   if (meta.lbLast !== dayKey()) return showLoginBonus();
   titleScreen(`<div class="titlewrap">
@@ -5459,11 +5462,13 @@ function showSlots() {   // 🌍 せかい：あたらしく つくる ／ せ�
   screen.innerHTML = sparkles() + `<div class="card" style="text-align:center"><h2>🌍 せかい</h2><p class="sub">じぶんだけの せかいで くらそう！ せかいは なんこでも つくれるよ（いま ${n}こ）</p>
     <div class="opts" style="grid-template-columns:1fr 1fr">
       <button class="opt" id="wNew" style="text-align:center"><span class="ic">✨</span><b>あたらしい せかいを つくる</b><small>なまえを つけて つくろう</small></button>
-      <button class="opt" id="wEnter" style="text-align:center"><span class="ic">🚪</span><b>せかいに はいる</b><small>つくった せかいから えらべるよ</small></button></div>
+      <button class="opt" id="wEnter" style="text-align:center"><span class="ic">🚪</span><b>せかいに はいる</b><small>つくった せかいから えらべるよ</small></button>
+      <button class="opt" id="wMP" style="text-align:center;grid-column:1 / -1"><span class="ic">👫</span><b>ともだちと ぼうけん</b><small>ともだちを よぶ ／ ともだちの せかいに いく</small></button></div>
     <p><button id="toTitle">← タイトル</button></p></div>` + BACKFIX;
   $("#toTitle").onclick = showTitle; $("#backfix").onclick = showTitle;
   $("#wNew").onclick = () => showCreate(nextSlot());
   $("#wEnter").onclick = () => showEnter("");
+  $("#wMP").onclick = showMP;
 }
 // ひらがな・カタカナ・おおもじ こもじを おなじに して くらべる
 const normName = s => String(s || "").trim().toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, "");
@@ -6289,7 +6294,114 @@ function sitPose() { if (!hero || !useT) return; hero.legL.rotation.x = hero.leg
 // ---------- 💬 チャット（ルミテリア ばんごうで ともだち しんせい → OK で チャット・グループも） ----------
 let chatRoom = null, chatIv = null, chatSeen = {}, chatPollT = 25, chatOK = null, chatIn = 0;
 // 💬 チャットの サーバー（Cloudflare Worker・chat-worker/）。null なら パソコンの サーバー（serve.py の /chat）を つかう
-const LUMI_CHAT_URL = "https://lumiteria-chat.lumiteria.workers.dev/chat";
+const LUMI_CHAT_URL = localStorage.getItem("lumi-chat-url") || "https://lumiteria-chat.lumiteria.workers.dev/chat";   // ためす ときだけ lumi-chat-url で かえられる
+// 💬 いつ おくったか（ひづけ と じこく）
+const WEEK = ["にち", "げつ", "か", "すい", "もく", "きん", "ど"];
+const chatDay = at => { if (!at) return ""; const t = new Date(at), n = new Date(), y = new Date(n - 864e5), same = (a, b) => a.toDateString() === b.toDateString();
+  return same(t, n) ? "きょう" : same(t, y) ? "きのう" : `${t.getFullYear() !== n.getFullYear() ? t.getFullYear() + "ねん " : ""}${t.getMonth() + 1}がつ ${t.getDate()}にち（${WEEK[t.getDay()]}）`; };
+const chatHM = at => { const t = new Date(at); return `${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`; };
+const chatTimeTag = at => at ? `<small style="font-size:10px;color:#667;white-space:nowrap">${chatHM(at)}</small>` : "";
+const chatWhen = at => at ? (chatDay(at) === "きょう" ? chatHM(at) : `${chatDay(at)} ${chatHM(at)}`) : "";
+
+// ====== 👫 ともだちと ぼうけん（おなじ せかいで いっしょに あそぶ） ======
+// ホストの せかいに ともだちが はいる。うごき・木や石を とる・たてる／こわす が おたがいに みえる。ホストの ともだち だけが はいれる
+let mp = null;   // { ws, host:true/false, hostNo, peers:Map, sendT, pingT, lx, lz }
+const mpURL = host => LUMI_CHAT_URL.replace(/^http/, "ws").replace(/\/chat$/, "/play") + `?me=${encodeURIComponent(profile.no)}&key=${encodeURIComponent(chatKey())}&host=${encodeURIComponent(host)}&mode=world`;
+function mpSend(o) { if (mp?.ws?.readyState === 1) try { mp.ws.send(JSON.stringify(o)); } catch(e) {} }
+function mpPeer(m) {
+  if (!mp || m.no === profile.no || mp.peers.has(m.no)) return mp?.peers.get(m.no);
+  const h = makeHuman(0xf39c12, "friend"); scene.add(h.g); h.g.visible = false;
+  const lb = labelSprite(`👫 ${m.icon || "🙂"} ${m.nick || "ともだち"}`, "#ffe9a8"); lb.position.y = 2.4; h.g.add(lb);
+  const p = { ...m, h, B:body(), tx:0, ty:0, tz:0, tf:0, mv:false, in:true, seen:false }; mp.peers.set(m.no, p); return p;
+}
+function mpDropPeer(no) { const p = mp?.peers.get(no); if (!p) return; scene.remove(p.h.g); mp.peers.delete(no); }
+function mpClose(why) {
+  if (!mp) return; const m = mp; mp = null;
+  for (const p of m.peers.values()) scene.remove(p.h.g);
+  try { m.ws.onclose = null; m.ws.close(); } catch(e) {}
+  if (why) toast(why);
+}
+function mpOpen(host, onWelcome) {
+  if (!profile?.no) { toast("👤 さきに タイトルで プロフィールを つくってね"); return false; }
+  mpClose();
+  let ws; try { ws = new WebSocket(mpURL(host)); } catch(e) { toast("😢 つながらなかったよ"); return false; }
+  mp = { ws, host: host === profile.no, hostNo: host, peers: new Map(), sendT: 0, pingT: 20, lx: 0, lz: 0, ok: false };
+  const me = mp;
+  ws.onmessage = e => { if (mp !== me) return; let d; try { d = JSON.parse(e.data); } catch(_) { return; } mpOn(d, onWelcome); };
+  ws.onclose = () => { if (mp !== me) return; const wasGuest = !me.host; mpClose(me.ok ? "👫 ともだちとの つながりが きれたよ" : "😢 ともだちの せかいに はいれなかったよ");
+    if (wasGuest) { S = null; showTitle(); } };
+  return true;
+}
+function mpOn(d, onWelcome) {
+  if (d.t === "welcome") { mp.ok = true; d.members.forEach(mpPeer); onWelcome?.(d); return; }
+  if (d.t === "closed") { const wasGuest = !mp.host; mpClose(`👫 ${esc(d.why || "へやが とじたよ")}`); if (wasGuest && running) { S = null; showTitle(); } else if (wasGuest) showTitle(); return; }
+  if (d.t === "join") { mpPeer(d.m); toast(`👫 ${esc(d.m.icon)} ${esc(d.m.nick)} が ${mp.host ? "あそびに きたよ！" : "きたよ！"}`);
+    if (mp.host && S) { save(); mpSend({ t:"snap", to:d.m.no, s:store.get(slotKey(S.slot)) }); } return; }
+  if (d.t === "leave") { const p = mp.peers.get(d.no); if (p) toast(`👋 ${esc(p.nick)} が かえったよ`); mpDropPeer(d.no); return; }
+  if (d.t === "snap" && !mp.host && !running) { mpGuestStart(d.s); return; }
+  if (!running || !S) return;
+  const p = mp.peers.get(d.from) || (d.from ? mpPeer({ no:d.from, nick:"ともだち", icon:"🙂" }) : null);
+  if (d.t === "pose" && p) { Object.assign(p, { tx:d.x, ty:d.y, tz:d.z, tf:d.f, mv:d.mv, in:d.in }); if (!p.seen) { p.seen = true; Object.assign(p.B, { x:d.x, y:d.y, z:d.z, face:d.f }); } return; }
+  if (d.t === "rm") { const o = objs.find(o => o.id === d.id); if (o && !o.gone) { o.gone = true; placeObj(o); S.removed.push(o.id); bits(o.x, groundAt(o.x, o.z)+1.5, o.z, 0xffffff, 8); } return; }
+  if (d.t === "build" && d.b && BUILDS[d.b.type]) { const b = { type:d.b.type, x:+d.b.x, z:+d.b.z, rot:+d.b.rot||0, mine:false };
+    if (S.builds.some(x => x.type === b.type && x.x === b.x && x.z === b.z)) return;
+    S.builds.push(b); placeBuild(b); const clr = BUILDS[b.type].clear || 2.5;
+    nearObjs(b.x, b.z, o => { if (Math.hypot(o.x-b.x, o.z-b.z) < clr) { o.gone = true; placeObj(o); S.removed.push(o.id); } }, 2);
+    if (p) toast(`👫 ${esc(p.nick)} が ${BUILDS[b.type].icon} ${BUILDS[b.type].name}を たてたよ`); return; }
+  if (d.t === "unbuild") { const b = S.builds.find(x => x.type === d.type && x.x === d.x && x.z === d.z); if (b) { if (b.group) scene.remove(b.group); S.builds.splice(S.builds.indexOf(b), 1); rebuildColliders(); } return; }
+  if (d.t === "wave" && p) { toast(`${esc(p.icon)} ${esc(p.nick)}「${esc(String(d.e || "👋")).slice(0, 4)}」`); return; }
+}
+function mpGuestStart(snap) {
+  if (!snap) { mpClose("😢 ともだちの せかいを もらえなかったよ"); return showTitle(); }
+  S = snap; S.slot = -1; S.guest = mp.hostNo; S.name = profile.nick || S.name; S.sex = profile.sex === "girl" ? "girl" : profile.sex === "boy" ? "boy" : S.sex;
+  S.friendOn = false; S.guide = null; S.tut = null; S.pets = [];   // ペットは ホストの もの（ついてこない）
+  if (profile.age) S.age = Math.max(1, +profile.age);
+  inside = null; P.x = S.p.x + 2; P.y = S.p.y; P.z = S.p.z + 2; S.p = { x:P.x, y:P.y, z:P.z };
+  startGame();
+  const h = [...mp.peers.values()].find(p => p.host);
+  toast(`👫 ${h ? `${esc(h.icon)} ${esc(h.nick)}` : "ともだち"}の せかい「${esc(worldName(S))}」に きたよ！`);
+  setTimeout(() => toast("🪙 コインと レベルは もちかえれるよ（もちものは この せかいだけ）"), 2500);
+}
+function mpTick(dt) {
+  if (!mp?.ok || !S) return;
+  if ((mp.pingT -= dt) <= 0) { mp.pingT = 20; mpSend({ t:"ping" }); }
+  if ((mp.sendT -= dt) <= 0) { mp.sendT = .12; const mv = Math.hypot(P.x - mp.lx, P.z - mp.lz) > .02; mp.lx = P.x; mp.lz = P.z;
+    const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z;
+    mpSend({ t:"pose", x:+px.toFixed(2), y:+(inside ? outsideSpot.y : P.y).toFixed(2), z:+pz.toFixed(2), f:+P.face.toFixed(2), mv, in:!!inside }); }
+  for (const p of mp.peers.values()) {
+    const B = p.B, k = Math.min(1, dt*10);
+    B.x += (p.tx - B.x)*k; B.y += (p.ty - B.y)*k; B.z += (p.tz - B.z)*k;
+    let df = p.tf - B.face; df = Math.atan2(Math.sin(df), Math.cos(df)); B.face += df*k;
+    if (p.mv) B.walkT += dt*12;
+    p.h.g.visible = p.seen && !p.in && !inside;
+    if (p.h.g.visible) animHuman(p.h, B, p.mv, 1, dt);
+  }
+}
+// せかいを えらぶ がめんの 👫 ボタン
+async function showMP() {
+  titleScreen("");
+  const card = inner => { screen.innerHTML = sparkles() + `<div class="card"><h2>👫 ともだちと ぼうけん</h2>${inner}<p style="margin-top:14px"><button id="mpBack">← もどる</button></p></div>` + BACKFIX;
+    $("#mpBack").onclick = showSlots; $("#backfix").onclick = showSlots; };
+  if (!profile?.no) return card(`<p>👤 さきに タイトルで プロフィールを つくってね（ルミテリア ばんごうが いるよ）</p>`);
+  card(`<p class="note" style="text-align:center">⏳ ともだちを しらべているよ…</p>`);
+  let d; try { d = await chatCall({ op:"hello" }); } catch(e) { return card(`<p>😢 つながらなかったよ。インターネットを たしかめてね</p>`); }
+  if (menuKind !== "title") return;
+  const fr = d.friends || [], on = fr.filter(f => (f.live || []).includes("world"));
+  const worlds = allSlots().map(i => [i, store.get(slotKey(i))]).filter(([, w]) => w).sort(([ia, a], [ib, b]) => (b.lastAt || 0) - (a.lastAt || 0) || ib - ia);
+  card(`<h3>🚪 ともだちの せかいに いく</h3>
+    ${on.length ? on.map(f => `<div class="slot"><div style="font-size:30px">${esc(f.icon)}</div><div class="grow"><b>${esc(f.nick)}</b><small>🟢 いま あそんでるよ</small></div><button data-join="${esc(f.no)}" class="big" style="font-size:15px;padding:8px 16px">はいる</button></div>`).join("")
+      : `<p class="note">${fr.length ? "いまは だれも ともだちを よんでいないよ。ともだちに「よんでね」って 💬チャットしてみよう" : "まだ ともだちが いないよ。💬チャットで ともだちに なろう"}</p>`}
+    ${fr.filter(f => !on.includes(f)).map(f => `<div class="slot lock" style="opacity:.6"><div style="font-size:24px">${esc(f.icon)}</div><div class="grow"><b>${esc(f.nick)}</b><small>⚪ いまは いないよ</small></div></div>`).join("")}
+    <h3>🏠 じぶんの せかいに ともだちを よぶ</h3><p class="note" style="margin-top:0">えらんだ せかいで あそぶと、ともだちが 「はいる」で きてくれるよ（ともだち だけ）</p>
+    ${worlds.length ? worlds.map(([i, w]) => `<div class="slot"><div style="font-size:30px">${JOBS[w.job]?.icon || "🙂"}</div><div class="grow"><b>🌍 ${esc(worldName(w))}</b><small>${esc(w.name)}・${w.day}にちめ</small></div><button data-host="${i}" class="big" style="font-size:15px;padding:8px 16px">よぶ</button></div>`).join("") : `<p class="note">まだ せかいが ないよ</p>`}`);
+  screen.querySelectorAll("[data-join]").forEach(b => b.onclick = () => {
+    card(`<p class="note" style="text-align:center">⏳ ともだちの せかいに つないでいるよ…</p>`);
+    if (!mpOpen(b.dataset.join)) return showMP();
+    setTimeout(() => { if (mp && !running && menuKind === "title") { mpClose("😢 ともだちの せかいが とどかなかったよ"); showMP(); } }, 15000); });
+  screen.querySelectorAll("[data-host]").forEach(b => b.onclick = () => { const i = +b.dataset.host;
+    S = store.get(slotKey(i)); S.slot = i; startGame();
+    if (mpOpen(profile.no, () => toast(`👫 ともだちを よんだよ！ ともだちの 「👫 ともだちと ぼうけん」に でるよ`))) toast(`🌍 「${esc(worldName(S))}」に はいった！`); });
+}
 function chatKey() {   // この たんまつの かぎ（ばんごうの なりすましを ふせぐ。セーブにも はいる）
   let k = store.get("lumi-chatkey");
   if (!k) { k = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); store.set("lumi-chatkey", k); }
@@ -6315,7 +6427,7 @@ async function openChat(msg = "") {
     <p style="display:flex;gap:6px"><input id="chNo" type="text" maxlength="17" placeholder="LM-0000-0000" style="flex:1"><button id="chReq">しんせい</button></p>
     ${d.incoming.length ? `<h3>📨 とどいた しんせい</h3>` + d.incoming.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.from)}</small></div><button data-ok="${r.id}">✅ OK</button><button data-ng="${r.id}">ことわる</button></div>`).join("") : ""}
     ${d.outgoing.length ? `<h3>⏳ OK を まっている</h3>` + d.outgoing.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.to)}・まってるよ</small></div><button data-cancel="${r.id}">とりけす</button></div>`).join("") : ""}
-    <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${esc(r.name)}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? esc(r.last.t).slice(0, 24) : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
+    <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${esc(r.name)}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? `${esc(r.last.t).slice(0, 24)}${r.last.at ? `　🕐 ${chatWhen(r.last.at)}` : ""}` : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
     <h3>👫 ともだち（${fr.length}にん）</h3>${fr.map(f => `<label class="row"><span class="ic">${esc(f.icon)}</span><div class="grow"><b>${esc(f.nick)}</b><small>${esc(f.no)}</small></div><input type="checkbox" data-gm="${esc(f.no)}"><button data-open="${esc(f.no)}">💬</button></label>`).join("") || `<p class="note">まだ いないよ</p>`}
     ${fr.length >= 2 ? `<h3>👨‍👩‍👧 グループチャットを つくる</h3><p class="note">うえで ☑️ ともだちを 2にん いじょう えらんでね</p><p style="display:flex;gap:6px"><input id="chGn" type="text" maxlength="16" placeholder="グループの なまえ" style="flex:1"><button id="chGrp">つくる</button></p>` : ""}
     <p style="text-align:center;margin-top:14px"><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
@@ -6339,7 +6451,9 @@ async function openRoom(id) {
     chatSeen[id] = r.count;
     const list = $("#chMsgs"); if (!list) return;
     const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 20;
-    list.innerHTML = (d.msgs || []).map(m => `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};margin:4px 0"><div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002">${m.me ? "" : `<small>${esc(m.icon)} ${esc(m.nick)}</small><br>`}${esc(m.t)}</div></div>`).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
+    let lastDay = "";
+    list.innerHTML = (d.msgs || []).map(m => { const day = chatDay(m.at), sep = day && day !== lastDay ? `<p style="text-align:center;margin:10px 0 4px"><span style="background:#0003;color:#fff;border-radius:10px;padding:2px 10px;font-size:12px">📅 ${day}</span></p>` : ""; lastDay = day || lastDay;
+      return sep + `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};align-items:flex-end;gap:4px;margin:4px 0">${m.me ? chatTimeTag(m.at) : ""}<div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002;color:#222">${m.me ? "" : `<small style="color:#556">${esc(m.icon)} ${esc(m.nick)}</small><br>`}${esc(m.t)}</div>${m.me ? "" : chatTimeTag(m.at)}</div>`; }).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
     if (atBottom || !list.dataset.init) { list.scrollTop = list.scrollHeight; list.dataset.init = 1; }
     $("#chTitle").textContent = `${r.group ? "👨‍👩‍👧" : "💬"} ${r.name}${r.group ? `（${r.members.map(m => m.nick).join("・")}）` : ""}`;
   };

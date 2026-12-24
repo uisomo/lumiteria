@@ -15,7 +15,9 @@ export default {
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
-    if (req.method !== "POST" || new URL(req.url).pathname !== "/chat") return new Response("ルミテリア チャット", { status: 404, headers: h });
+    const url = new URL(req.url);
+    if (url.pathname === "/play") return play(req, env, url);
+    if (req.method !== "POST" || url.pathname !== "/chat") return new Response("ルミテリア チャット", { status: 404, headers: h });
     const body = await req.text();
     if (body.length > 4000) return new Response('{"ok":false}', { status: 400, headers: h });
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
@@ -23,6 +25,60 @@ export default {
     return new Response(r.body, { status: r.status, headers: { ...h, "Content-Type": "application/json; charset=utf-8" } });
   },
 };
+
+// 👫 いっしょに あそぶ：/play?me=&key=&host=&mode=world|surv を WebSocket に。ほんにんと、ホストの ともだち だけが はいれる
+async function play(req, env, url) {
+  if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket だけ", { status: 426 });
+  if (!ORIGINS.some(r => r.test(req.headers.get("Origin") || ""))) return new Response("だめ", { status: 403 });
+  const q = k => String(url.searchParams.get(k) || ""), me = q("me"), host = q("host"), mode = q("mode");
+  if (!NO_RE.test(me) || !NO_RE.test(host) || !["world", "surv"].includes(mode)) return new Response("だめ", { status: 400 });
+  const chat = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
+  const a = await (await chat.fetch("https://chat/internal", { method: "POST", body: JSON.stringify({ op: "auth", me, key: q("key") }) })).json();
+  if (!a.ok) return new Response("かぎが ちがうよ", { status: 403 });
+  if (me !== host && !a.friends.includes(host)) return new Response("ともだちじゃないよ", { status: 403 });
+  const room = env.ROOM.get(env.ROOM.idFromName(host + ":" + mode));
+  const hd = new Headers(req.headers);
+  hd.set("X-Me", me); hd.set("X-Host", host); hd.set("X-Mode", mode); hd.set("X-Nick", encodeURIComponent(a.nick || "")); hd.set("X-Icon", encodeURIComponent(a.icon || "🙂"));
+  return room.fetch("https://room/", { headers: hd });
+}
+
+export class Room {
+  constructor(state, env) { this.state = state; this.env = env; }
+  socks() { return this.state.getWebSockets().filter(w => w.readyState === 1); }
+  info(w) { return w.deserializeAttachment() || {}; }
+  send(w, o) { try { w.send(JSON.stringify(o)); } catch {} }
+  live(host, mode, on) { return this.env.CHAT.get(this.env.CHAT.idFromName("lumiteria")).fetch("https://chat/internal", { method: "POST", body: JSON.stringify({ op: "live", host, mode, on }) }).catch(() => {}); }
+  async fetch(req) {
+    const me = req.headers.get("X-Me"), host = req.headers.get("X-Host"), mode = req.headers.get("X-Mode");
+    const m = { no: me, nick: decodeURIComponent(req.headers.get("X-Nick") || ""), icon: decodeURIComponent(req.headers.get("X-Icon") || "🙂"), host: me === host, mode };
+    const [client, server] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(server); server.serializeAttachment(m);
+    const others = this.socks().filter(w => w !== server);
+    for (const w of others) if (this.info(w).no === me) { this.send(w, { t: "closed", why: "べつの がめんで はいったよ" }); w.close(1000, "dup"); }
+    const rest = this.socks().filter(w => w !== server);
+    if (!m.host && !rest.some(w => this.info(w).host)) { this.send(server, { t: "closed", why: "ともだちは もう あそんでいないみたい" }); server.close(1000, "nohost"); return new Response(null, { status: 101, webSocket: client }); }
+    if (rest.length >= 4) { this.send(server, { t: "closed", why: "へやが いっぱい（4にんまで）" }); server.close(1000, "full"); return new Response(null, { status: 101, webSocket: client }); }
+    this.send(server, { t: "welcome", you: me, host, mode, members: rest.map(w => this.info(w)) });
+    for (const w of rest) this.send(w, { t: "join", m });
+    if (m.host) await this.live(host, mode, true);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== "string" || msg.length > 900000) return;
+    let d; try { d = JSON.parse(msg); } catch { return; }
+    const me = this.info(ws); d.from = me.no;
+    if (d.t === "ping") return this.send(ws, { t: "pong" });
+    const out = JSON.stringify(d);
+    for (const w of this.socks()) { if (w === ws) continue; if (d.to && this.info(w).no !== d.to) continue; try { w.send(out); } catch {} }
+  }
+  async gone(ws) {
+    const me = this.info(ws), rest = this.socks().filter(w => w !== ws);
+    if (me.host) { for (const w of rest) { this.send(w, { t: "closed", why: "ホストが ぬけたよ" }); w.close(1000, "host left"); } await this.live(me.no, me.mode, false); }
+    else for (const w of rest) this.send(w, { t: "leave", no: me.no });
+  }
+  async webSocketClose(ws) { await this.gone(ws); }
+  async webSocketError(ws) { await this.gone(ws); }
+}
 
 const clean = (t, n) => String(t ?? "").replace(/</g, "＜").replace(/>/g, "＞").trim().slice(0, n);
 
@@ -39,10 +95,20 @@ export class Chat {
 
   async fetch(req) {
     let j; try { j = JSON.parse(await req.text()); } catch { return json(400, { ok: false }); }
+    if (new URL(req.url).pathname === "/internal") return json(200, await this.internal(j));
     const [code, res] = await this.op(j);
     return json(code, res);
   }
 
+  // Worker の なかから だけ よばれる（そとからは /chat しか とどかない）
+  async internal(j) {
+    const c = this.c;
+    if (j.op === "auth") { const u = c.users[j.me]; if (!u || !u.key || u.key !== String(j.key || "")) return { ok: false };
+      return { ok: true, nick: u.nick || "", icon: u.icon || "🙂", friends: c.friends.filter(p => p.split("|").includes(j.me)).map(p => p.split("|").find(x => x !== j.me) || j.me) }; }
+    if (j.op === "live") { c.live ||= {}; const L = c.live[j.host] ||= {}; if (j.on) L[j.mode] = Date.now(); else delete L[j.mode]; if (!Object.keys(L).length) delete c.live[j.host]; await this.save(); return { ok: true }; }
+    return { ok: false };
+  }
+  liveOf(no) { const L = this.c.live?.[no] || {}; return Object.keys(L).filter(k => Date.now() - L[k] < 6 * 3600e3); }
   async op(j) {
     const c = this.c, me = String(j.me || "");
     if (!NO_RE.test(me)) return [400, { ok: false, err: "プロフィールの ばんごうが ないよ" }];
@@ -102,7 +168,7 @@ export class Chat {
     } else if (op !== "hello") return [400, { ok: false }];
     if (op !== "hello" || dirty) await this.save();
     const nick = n => ({ no: n, nick: c.users[n]?.nick || "まだ チャットを ひらいていない ひと", icon: c.users[n]?.icon || "🙂" });
-    res.friends = friends(me).map(nick);
+    res.friends = friends(me).map(n => ({ ...nick(n), live: this.liveOf(n) }));
     res.incoming = c.reqs.filter(r => r.to === me && r.st === "wait").map(r => ({ ...r, who: nick(r.from) }));
     res.outgoing = c.reqs.filter(r => r.from === me && r.st === "wait").map(r => ({ ...r, who: nick(r.to) }));
     res.rooms = Object.entries(c.rooms).filter(([, r]) => r.members.includes(me)).map(([id, r]) => {
