@@ -1,0 +1,55 @@
+rules_version = '2';
+// ルミテリア：ともだち・フォロー・チャットの きまり
+// - ばんごうを しっている ひとしか みつけられない（いちらん・けんさくは できない）
+// - チャットは 2人が おたがいに フォローしている ときだけ
+// - じぶんの ものしか つくれない・けせない
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function followed(a, b) { return exists(/databases/$(db)/documents/follows/$(a + '_' + b)); }
+    function mutual(a, b) { return followed(a, b) && followed(b, a); }
+
+    // ルミテリア ばんごう → ひと。ばんごうを ぴったり しっている ときだけ よめる
+    match /numbers/{no} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && no.matches('LM-[0-9]{4}-[0-9]{4}-[0-9]{4}')
+        && request.resource.data.keys().hasOnly(['uid', 'nick', 'icon'])
+        && request.resource.data.uid == me()
+        && (resource == null || resource.data.uid == me())
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 10
+        && request.resource.data.icon is string && request.resource.data.icon.size() <= 8;
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // フォロー（ID = フォローした ひと_フォローされた ひと）
+    match /follows/{id} {
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromNo', 'fromNick', 'fromIcon', 'at'])
+        && request.resource.data.from == me()
+        && request.resource.data.to != me()
+        && id == me() + '_' + request.resource.data.to
+        && request.resource.data.fromNick is string && request.resource.data.fromNick.size() <= 10;
+      // フォローを やめる・ブロック（された がわも けせる）
+      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+    }
+
+    // チャット（ID = 2人の uid を ならべた もの）。おたがいに フォローしている ときだけ
+    match /chats/{cid}/msgs/{mid} {
+      function members() { return cid.split('_'); }
+      function ok() { return signedIn() && members().size() == 2 && me() in members() && mutual(members()[0], members()[1]); }
+      allow read: if ok();
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+        && request.resource.data.from == me()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200;
+    }
+
+    // それ いがいは ぜんぶ だめ
+    match /{other=**} { allow read, write: if false; }
+  }
+}
