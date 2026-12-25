@@ -6442,6 +6442,38 @@ async function openChat(msg = "") {
   screen.querySelector("[data-close]").onclick = chatDone;
   chatIn = d.incoming.length;
 }
+// 📷 しゃしん：ちいさくして JPEG に つくりなおす（とった ばしょ などの じょうほうは きえる）
+const chatPhotos = new Map();   // id → しゃしん
+async function photoShrink(file) {
+  const url = URL.createObjectURL(file), im = new Image();
+  try { im.src = url; await im.decode(); } finally { URL.revokeObjectURL(url); }
+  for (const [max, q] of [[1000, .8], [1000, .6], [720, .6], [480, .5]]) {
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+    const d = cv.toDataURL("image/jpeg", q); if (d.length <= 390000) return d;
+  }
+  throw new Error("big");
+}
+function photoView(data, onSend) {   // おおきく みる・おくる まえの かくにん
+  const o = document.createElement("div"); o.id = "photoView";
+  o.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;color:#fff;text-align:center";
+  o.innerHTML = `${onSend ? `<b>この しゃしんを おくる？</b>` : ""}<img alt="しゃしん" style="max-width:100%;max-height:${onSend ? 58 : 80}vh;border-radius:10px">
+    ${onSend ? `<small>⚠️ かお・なふだ・いえ・がっこうが わかる しゃしんは おくらないでね。<br>おくったら とりけせないよ。</small>` : ""}
+    <div style="display:flex;gap:12px"><button data-x>${onSend ? "やめる" : "とじる"}</button>${onSend ? `<button data-s>📷 おくる</button>` : ""}</div>`;
+  o.querySelector("img").src = data; document.body.append(o);
+  o.querySelector("[data-x]").onclick = () => o.remove();
+  if (onSend) o.querySelector("[data-s]").onclick = () => { o.remove(); onSend(); };
+}
+async function photoFill(list, room) {
+  for (const b of list.querySelectorAll("[data-p]")) {
+    const id = b.dataset.p;
+    if (!chatPhotos.has(id)) { try { const r = await chatCall({ op:"getphoto", room, id }); chatPhotos.set(id, r.ok ? r.data : ""); } catch (e) { b.textContent = "📡 よみこめなかったよ"; continue; } }
+    const d = chatPhotos.get(id); if (!/^data:image\/jpeg;base64,/.test(d)) { b.textContent = "📷 もう みられないよ"; continue; }
+    const im = new Image(); im.alt = "しゃしん"; im.style.cssText = "width:100%;height:100%;object-fit:cover;display:block"; im.src = d;
+    b.replaceChildren(im); b.onclick = () => photoView(d);
+  }
+}
 async function openRoom(id) {
   clearInterval(chatIv); chatRoom = id;
   const draw = async () => {
@@ -6452,15 +6484,20 @@ async function openRoom(id) {
     const list = $("#chMsgs"); if (!list) return;
     const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 20;
     let lastDay = "";
-    list.innerHTML = (d.msgs || []).map(m => { const day = chatDay(m.at), sep = day && day !== lastDay ? `<p style="text-align:center;margin:10px 0 4px"><span style="background:#0003;color:#fff;border-radius:10px;padding:2px 10px;font-size:12px">📅 ${day}</span></p>` : ""; lastDay = day || lastDay;
-      return sep + `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};align-items:flex-end;gap:4px;margin:4px 0">${m.me ? chatTimeTag(m.at) : ""}<div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002;color:#222">${m.me ? "" : `<small style="color:#556">${esc(m.icon)} ${esc(m.nick)}</small><br>`}${esc(m.t)}</div>${m.me ? "" : chatTimeTag(m.at)}</div>`; }).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
+    const html = (d.msgs || []).map(m => { const day = chatDay(m.at), sep = day && day !== lastDay ? `<p style="text-align:center;margin:10px 0 4px"><span style="background:#0003;color:#fff;border-radius:10px;padding:2px 10px;font-size:12px">📅 ${day}</span></p>` : ""; lastDay = day || lastDay;
+      return sep + `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};align-items:flex-end;gap:4px;margin:4px 0">${m.me ? chatTimeTag(m.at) : ""}<div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002;color:#222">${m.me ? "" : `<small style="color:#556">${esc(m.icon)} ${esc(m.nick)}</small><br>`}${m.p ? `<button data-p="${esc(m.p)}" aria-label="しゃしんを おおきく みる" style="display:block;width:200px;max-width:100%;height:150px;padding:0;border:0;border-radius:8px;overflow:hidden;background:#dde6ef;color:#445">📷 よみこみちゅう…</button>` : esc(m.t)}</div>${m.me ? "" : chatTimeTag(m.at)}</div>`; }).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
+    if (list._html !== html) { list._html = html; list.innerHTML = html; photoFill(list, id); }
     if (atBottom || !list.dataset.init) { list.scrollTop = list.scrollHeight; list.dataset.init = 1; }
     $("#chTitle").textContent = `${r.group ? "👨‍👩‍👧" : "💬"} ${r.name}${r.group ? `（${r.members.map(m => m.nick).join("・")}）` : ""}`;
   };
   openMenu(`<h2 id="chTitle">💬</h2><div id="chMsgs" style="height:46vh;overflow:auto;background:#eef4fb;border-radius:12px;padding:8px"></div>
-    <p style="display:flex;gap:6px;margin-top:8px"><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
+    <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><input id="chFile" type="file" accept="image/*" hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
     <p style="display:flex;justify-content:space-between"><button data-back>← チャット いちらん</button><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const send = async () => { const t = $("#chTx").value.trim(); if (!t) return; $("#chTx").value = ""; try { const r = await chatCall({ op:"send", room:id, text:t }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 おくれなかったよ"); } draw(); };
+  $("#chPh").onclick = () => $("#chFile").click();
+  $("#chFile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    let data; try { data = await photoShrink(f); } catch (err) { return toast("📷 この しゃしんは つかえないよ"); }
+    photoView(data, async () => { toast("📷 おくっているよ…"); try { const r = await chatCall({ op:"photo", room:id, data }); if (!r.ok) toast(r.err || "おくれなかったよ"); } catch (err) { toast("📡 おくれなかったよ"); } draw(); }); };
   $("#chSend").onclick = send; $("#chTx").onkeydown = e => { if (e.key === "Enter") send(); };
   screen.querySelector("[data-back]").onclick = () => openChat(); screen.querySelector("[data-close]").onclick = chatDone;
   await draw(); chatIv = setInterval(draw, 3000);

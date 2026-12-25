@@ -1438,7 +1438,7 @@ function update(dt){
   if(g.regen>0&&p.hp<p.mh)p.hp=Math.min(p.mh,p.hp+p.mh*g.regen/100*dt);
   p.inv=Math.max(0,p.inv-dt);
   // spawn
-  const gs=g.net&&g.net.sync&&!g.net.host;   // 👫 いっしょに のゲスト：てきは ホストが つくる
+  const gs=g.net&&(g.net.sync&&!g.net.host||g.vsDone);   // 👫 いっしょに のゲスト：てきは ホストが つくる。⚔️ たいせんで たおれた あとは でてこない
   g.sp-=dt;if(gs)g.sp=9;
   if(g.sp<=0){
     if(g.mode==='tut'){g.sp=1.1;if(g.tut.step>=2&&E.length<10)spawnRegular()}
@@ -1472,7 +1472,7 @@ function update(dt){
   if(g.tut)updTut(dt);
   if((g.lxT+=dt)>=4){g.lxT=0;flushLXP()}
   if(g.net)netTick(dt);
-  if(g.T>=g.goal&&!g.done){finish('clear')}
+  if(g.T>=g.goal&&!g.done&&!g.vsDone){finish('clear')}   // たいせんで たおれた ひとは クリアに ならない
 }
 function flushLXP(){const g=G;if(g&&g.lxp>0){const n=g.lxp;g.lxp=0;addXP(n)}}
 /* ---------- coins ---------- */
@@ -2582,6 +2582,12 @@ function netMsg(m){
   case 'kind':if(!N.host&&KIND_NM[m.k]){N.kind=m.k;if(N.lobby)lobby()}break;
   case 'start':if(N.lobby&&st==='menu'&&!N.host){N.lobby=false;N.kind=m.kind==='vs'?'vs':'coop';startNetRun(N.kind)}break;
   }
+  if(N.fin&&NET===N&&(!g||!g.net)){const q=N.peers[m.from];if(m.t==='vd'&&q)q.dn=1;if(m.t==='vd'||m.t==='leave')netVsClose();return}   // もう べつの ゲームを している
+  if(g&&g.net&&g.done&&g.net.kind==='vs'&&NET===N&&!N.lobby){   // ⚔️ さきに おわった ひと：あとから とどく けっかで じゅんいを なおす
+    const q=N.peers[m.from||m.no];
+    if(m.t==='vd'&&q){q.dn=1;q.T=m.T;q.k=m.k;q.alive=!!m.a}
+    if(m.t==='vd'||m.t==='leave'){vsRank();if(st==='result')showResult(g.fk);netVsClose()}
+    return}
   if(!g||!g.net||g.done||NET!==N||N.lobby)return;
   const n=g.net,q=N.peers[m.from];
   switch(m.t){
@@ -2599,13 +2605,13 @@ function netMsg(m){
     if(e.hp<=0)killE(e)}break;
   case 'bn':if(n.sync&&!n.host)banner(m.s,m.c);break;
   case 'rv':if(n.kind==='coop'&&m.to===N.pf.no&&g.p.down){const p=g.p;p.down=false;p.hp=Math.ceil(p.mh*.5);p.inv=2.5;banner('🙌 ふっかつ！ ありがとう！','#7dff9a');part(p.x,p.y,24,'#7dff9a',240,.7,5,0,true);glowRing(p.x,p.y,120,'#7dff9a',.5,true);n.ps=0}break;
-  case 'atk':if(n.kind==='vs'&&q){const c=Math.min(10,m.n|0);for(let i=0;i<c&&E.length<MAXE+60;i++)spawnRegular();banner('⚔️ '+q.nick+' の レベルアップで てきが '+c+'ひき きた！','#ff9a6b')}break;
+  case 'atk':if(n.kind==='vs'&&q&&!g.vsDone){const c=Math.min(10,m.n|0);for(let i=0;i<c&&E.length<MAXE+60;i++)spawnRegular();banner('⚔️ '+q.nick+' の レベルアップで てきが '+c+'ひき きた！','#ff9a6b')}break;
   case 'vd':if(q){q.dn=1;q.T=m.T;q.k=m.k;q.alive=!!m.a;if(n.kind==='vs')toast2((m.a?'🏁 ':'💫 ')+escH(q.nick)+(m.a?' は さいごまで いきのこった！':' が たおれた！（'+fmt(m.T)+'）'))}break;
   }
 }
 function netLost(why){
   const N=NET;if(!N)return;
-  if(G&&G.net&&!G.done&&(st==='play'||st==='pause'||st==='levelup')){toast2('👫 '+escH(why));const p=G.p;N.gone=true;finish(p.down?'dead':(G.T>=G.goal-5?'clear':'quit'));return}
+  if(G&&G.net&&!G.done&&(st==='play'||st==='pause'||st==='levelup')){toast2('👫 '+escH(why));const p=G.p;N.gone=true;for(const no in N.peers)N.peers[no].left=true;finish(p.down?'dead':(G.T>=G.goal-5?'clear':'quit'));return}
   const lob=N.lobby;netClose();
   if(lob&&st==='menu')menu(`<h2>👫 ともだちと あそぶ</h2><p>😢 ${escH(why)}</p><p><button class="btn" id="nl-b">もどる</button></p>`),$('nl-b').onclick=openFriends;
 }
@@ -2699,29 +2705,33 @@ function netFlushHost(){   // ホスト：あたらしい てき・たおした 
 function netDown(){
   const g=G,p=g.p;p.hp=0;p.down=true;p.vx=p.vy=0;g.net.ps=0;
   part(p.x,p.y,24,'#cccccc',200,.7,5);shake(6);
-  if(g.net.kind==='vs'){g.vsDone=true;g.vsT=g.T;banner('💫 たおれた！ ともだちの けっかを まっているよ…','#ffb347');netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:0})}
+  if(g.net.kind==='vs'){for(const e of E)e.dead=true;g.vsDone=true;g.vsT=g.T;banner('💫 たおれた！ ともだちの けっかを まっているよ…','#ffb347');netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:0})}
   else banner('💤 たおれた！ ともだちが たすけに くるのを まとう！','#ffb347');
 }
 function netAtk(lv){const n=Math.min(10,2+Math.floor(lv/3));netSend({t:'atk',n})}
 /* ---- おわり ---- */
+function vsRank(){
+  const g=G,n=g.net,pf=NET.pf,L=[{me:1,nick:pf.nick,icon:pf.icon,alive:g.fk==='clear',T:Math.floor(g.vsT),k:g.kills}];
+  for(const no in n.peers){const q=n.peers[no];if(q.left&&!q.dn)continue;L.push({nick:q.nick,icon:q.icon,alive:q.dn?!!q.alive:true,T:q.T|0,k:q.k|0,wait:!q.dn})}
+  L.sort((a,b)=>(b.alive-a.alive)||(a.alive?b.k-a.k:(b.T-a.T)||(b.k-a.k)));
+  g.vsList=L;
+}
 function netFinish(kind){
   const g=G,n=g.net,N=NET;if(!N)return;
-  if(n.kind==='vs'){
+  if(n.kind==='vs'){N.fin=true;
     if(!g.vsDone){g.vsDone=true;g.vsT=g.T;netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:kind==='clear'?1:0})}
-    else if(kind==='clear')netSend({t:'vd',T:Math.floor(g.T),k:g.kills,a:1});
-    const L=[{me:1,nick:N.pf.nick,icon:N.pf.icon,alive:kind==='clear',T:g.vsT,k:g.kills}];
-    for(const no in n.peers){const q=n.peers[no];if(q.left&&!q.dn)continue;L.push({nick:q.nick,icon:q.icon,alive:q.dn?!!q.alive:true,T:q.T|0,k:q.k|0,wait:!q.dn})}
-    L.sort((a,b)=>(b.alive-a.alive)||(a.alive?b.k-a.k:(b.T-a.T)||(b.k-a.k)));
-    g.vsList=L;
+    g.T=g.vsT;g.fk=kind;vsRank();   // まっていた じかんは きろくや コインに いれない
+    if(kind!=='silent'&&!N.gone){netVsClose();return}   // ホストが さきに ぬけると へやが しまるので、みんな おわるまで つないでおく
   }else netSend({t:'ps',x:0,y:0,h:0,m:1,d:1,l:g.lv,k:g.kills,c:SV.eq.me.c,T:Math.floor(g.T)});
   setTimeout(()=>{if(NET===N)netClose()},kind==='silent'?0:2500);   // ともだちに さいごの ようすが とどくまで すこし まつ
 }
+function netVsClose(){const N=NET;if(N&&Object.values(N.peers).every(q=>q.dn||q.left))setTimeout(()=>{if(NET===N)netClose()},2500)}
 function netResult(ex){
   const g=G,n=g.net;let h='';
   if(g.vsList){
     const r=g.vsList.findIndex(x=>x.me)+1,win=r===1&&g.vsList.length>1;
     $('r-ico').textContent=win?'🏆':'⚔️';$('r-title').textContent=win?'たいせん かち！ おめでとう！':'たいせん '+r+'い';
-    h+='<h3 style="margin:8px 0 4px">⚔️ たいせんの けっか</h3>'+g.vsList.map((x,i)=>`<div class="combo" style="align-items:center${x.me?';border-color:#ffd34d':''}"><div class="cx">${['🥇','🥈','🥉','4️⃣'][i]||''}</div><div><b>${escH(x.icon)} ${escH(x.nick)}</b>${x.me?'（あなた）':''}<div class="small">${x.alive?'🏁 さいごまで いきのこった':'💫 '+fmt(x.T)+' で たおれた'}・たおした ${x.k}${x.wait?'（まだ あそんでたよ）':''}</div></div></div>`).join('');
+    h+='<h3 style="margin:8px 0 4px">⚔️ たいせんの けっか</h3>'+g.vsList.map((x,i)=>`<div class="combo" style="align-items:center${x.me?';border-color:#ffd34d':''}"><div class="cx">${['🥇','🥈','🥉','4️⃣'][i]||''}</div><div><b>${escH(x.icon)} ${escH(x.nick)}</b>${x.me?'（あなた）':''}<div class="small">${x.alive?x.wait?'⏳ まだ あそんでいるよ':'🏁 さいごまで いきのこった':'💫 '+fmt(x.T)+' で たおれた'}・たおした ${x.k}</div></div></div>`).join('');
   }else if(n.kind==='coop'){h+='<p style="color:#7de3ff;font-weight:bold">🤝 ともだちと いっしょに あそんだよ！</p>'}
   return ex+h;
 }

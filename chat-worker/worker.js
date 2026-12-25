@@ -2,6 +2,8 @@
 // serve.py の chat_op と おなじ うごき。ちがいは「ばんごう ごとの かぎ（key）」で なりすましを ふせぐ ところ
 const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
+const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
+const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 const cors = origin => ({
@@ -19,7 +21,10 @@ export default {
     if (url.pathname === "/play") return play(req, env, url);
     if (req.method !== "POST" || url.pathname !== "/chat") return new Response("ルミテリア チャット", { status: 404, headers: h });
     const body = await req.text();
-    if (body.length > 4000) return new Response('{"ok":false}', { status: 400, headers: h });
+    if (body.length > 4000) {   // おおきいのは 📷 しゃしん だけ
+      let op; try { op = JSON.parse(body.length > MAX_PHOTO + 1000 ? "{}" : body).op; } catch {}
+      if (op !== "photo") return new Response('{"ok":false}', { status: 400, headers: h });
+    }
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
     const r = await stub.fetch("https://chat/", { method: "POST", body });
     return new Response(r.body, { status: r.status, headers: { ...h, "Content-Type": "application/json; charset=utf-8" } });
@@ -160,8 +165,24 @@ export class Chat {
       const r = c.rooms[j.room], t = clean(j.text, 200);
       if (!r || !r.members.includes(me) || !t) return fail("おくれなかったよ");
       const m = { from: me, t, at: now }, list = await this.msgs(j.room);
-      list.push(m); await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
+      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.st.delete("p:" + x.p);
+      await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
+    } else if (op === "photo") {   // 📷 しゃしん。へやの ひと だけが みられる。ふるいのは けす
+      const r = c.rooms[j.room], data = String(j.data || "");
+      if (!r || !r.members.includes(me)) return fail("おくれなかったよ");
+      if (data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail("この しゃしんは おくれないよ");
+      const list = await this.msgs(j.room);
+      if (list.filter(m => m.p && m.from === me && now - m.at < 60000).length >= 6) return fail("しゃしんは すこし まってから おくってね");
+      const id = crypto.randomUUID(), m = { from: me, t: "📷 しゃしん", p: id, at: now };
+      await this.st.put("p:" + id, { room: j.room, data });
+      list.push(m);
+      for (const x of [...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)]) { await this.st.delete("p:" + x.p); delete x.p; x.t = "📷 しゃしん（ふるいので きえたよ）"; }
+      await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
+      r.count = (r.count || 0) + 1; r.last = m;
+    } else if (op === "getphoto") {
+      const r = c.rooms[j.room], p = r && r.members.includes(me) && await this.st.get("p:" + String(j.id || ""));
+      return p && p.room === j.room ? [200, { ok: true, data: p.data }] : fail("しゃしんが みつからないよ");
     } else if (op === "leave") {
       const r = c.rooms[j.room];
       if (r && r.group && r.members.includes(me)) r.members = r.members.filter(x => x !== me);
