@@ -231,7 +231,7 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
   <a class="btn sub" href="world.html">← ルミテリアに もどる</a>
 </div></div>
 
-<script>function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const a=Math.abs(n);if(a<1000)return String(n);const k=n/1000;return (a<10000?(Math.round(k*10)/10):Math.round(k)).toLocaleString()+"K";}
+<script>function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const a=Math.abs(n);if(a<1000)return String(n);if(a>=1e18)return (n<0?"-":"")+String(a/1000).replace(/e.*/,"").replace(".","").slice(0,10)+"…K";const k=n/1000;return (a<10000?(Math.round(k*10)/10):Math.round(k)).toLocaleString()+"K";}
 
 (()=>{
 'use strict';

@@ -180,6 +180,24 @@ export class Chat {
       for (const x of [...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)]) { await this.st.delete("p:" + x.p); delete x.p; x.t = "📷 しゃしん（ふるいので きえたよ）"; }
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
+    } else if (op === "gift") {   // 🎁 コイン・もちものを おくる（ふたりの チャットだけ）。うけとれるのは あいてが 1かい だけ
+      const r = c.rooms[j.room], k = String(j.k || ""), n = Number(j.n);
+      if (!r || !r.members.includes(me)) return fail("おくれなかったよ");
+      if (r.group) return fail("おくりものは ふたりの チャットで おくってね");
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k) || !Number.isInteger(n) || n < 1 || n > (k === "coins" ? 1000000 : 99)) return fail("その かずは おくれないよ");
+      const list = await this.msgs(j.room);
+      if (list.filter(m => m.g && m.from === me && now - m.at < 60000).length >= 10) return fail("おくりものは すこし まってから おくってね");
+      const m = { from: me, t: "🎁 おくりもの", g: { id: crypto.randomUUID(), k, n }, at: now };
+      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.st.delete("p:" + x.p);
+      await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
+      r.count = (r.count || 0) + 1; r.last = { from: me, t: m.t, at: now };
+    } else if (op === "claim") {
+      const r = c.rooms[j.room]; if (!r || !r.members.includes(me)) return fail("うけとれなかったよ");
+      const list = await this.msgs(j.room), m = list.find(m => m.g && m.g.id === j.id);
+      if (!m || m.from === me) return fail("うけとれなかったよ");
+      if (m.g.got) return fail("もう うけとったよ");
+      m.g.got = now; await this.st.put("m:" + j.room, list);
+      return [200, { ok: true, k: m.g.k, n: m.g.n }];
     } else if (op === "getphoto") {
       const r = c.rooms[j.room], p = r && r.members.includes(me) && await this.st.get("p:" + String(j.id || ""));
       return p && p.room === j.room ? [200, { ok: true, data: p.data }] : fail("しゃしんが みつからないよ");
