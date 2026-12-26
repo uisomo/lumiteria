@@ -4,6 +4,7 @@ const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+const MAX_SDP = 16000, RING_MS = 60000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 const cors = origin => ({
@@ -23,7 +24,7 @@ export default {
     const body = await req.text();
     if (body.length > 4000) {   // おおきいのは 📷 しゃしん だけ
       let op; try { op = JSON.parse(body.length > MAX_PHOTO + 1000 ? "{}" : body).op; } catch {}
-      if (op !== "photo") return new Response('{"ok":false}', { status: 400, headers: h });
+      if (op !== "photo" && !(op === "call" && body.length <= MAX_SDP + 2000)) return new Response('{"ok":false}', { status: 400, headers: h });
     }
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
     const r = await stub.fetch("https://chat/", { method: "POST", body });
@@ -113,6 +114,40 @@ export class Chat {
     if (j.op === "live") { c.live ||= {}; const L = c.live[j.host] ||= {}; if (j.on) L[j.mode] = Date.now(); else delete L[j.mode]; if (!Object.keys(L).length) delete c.live[j.host]; await this.save(); return { ok: true }; }
     return { ok: false };
   }
+  // 📞 つうわ：よびだし・でる・きる を つたえる だけ（こえは たんまつ どうしで ちょくせつ おくる。サーバーは とおらない・のこさない）
+  async call(j, me, fr, now) {
+    const fail = err => [200, { ok: false, err }], all = (await this.st.get("calls")) || {}, sdp = String(j.sdp || "");
+    let ch = false; for (const [id, c] of Object.entries(all)) if (now - c.at > RING_MS) { delete all[id]; ch = true; }
+    const done = async r => { if (ch) await this.st.put("calls", all); return r; };
+    const okSdp = sdp.length <= MAX_SDP && sdp.startsWith("v=0") && /^m=audio /m.test(sdp) && !/^m=video /m.test(sdp);
+    if (j.a === "ring") {
+      const to = String(j.to || "");
+      if (!fr.includes(to)) return done(fail("ともだちに なってから つうわできるよ"));
+      if (!okSdp) return done(fail("つうわを はじめられなかったよ"));
+      if (Object.values(all).some(c => c.from === to && c.to === me && c.st === "ring")) return done(fail("いま その ともだちから でんわが きているよ！"));
+      this.rings ||= {}; const L = this.rings[me] = (this.rings[me] || []).filter(t => now - t < 60000);
+      if (L.length >= 5) return done(fail("すこし まってから かけてね"));
+      L.push(now);
+      for (const [id, c] of Object.entries(all)) if (c.from === me) delete all[id];
+      const id = crypto.randomUUID(); all[id] = { from: me, to, offer: sdp, st: "ring", at: now }; ch = true;
+      return done([200, { ok: true, id }]);
+    }
+    if (j.a === "poll") {   // かかって きて いるか
+      const e = Object.entries(all).find(([, c]) => c.to === me && c.st === "ring" && fr.includes(c.from));
+      const u = e && this.c.users[e[1].from];
+      return done([200, { ok: true, friends: fr.length, in: e ? { id: e[0], from: e[1].from, nick: u?.nick || "ともだち", icon: u?.icon || "🙂", offer: e[1].offer } : null }]);
+    }
+    const c = all[String(j.id || "")];
+    if (!c || (c.from !== me && c.to !== me)) return done([200, { ok: true, st: "end" }]);
+    if (j.a === "check") return done([200, { ok: true, st: c.st, sdp: c.from === me ? c.answer : undefined }]);
+    if (j.a === "answer") {
+      if (c.to !== me || c.st !== "ring" || !okSdp) return done(fail("つうわに でられなかったよ"));
+      c.st = "ok"; c.answer = sdp; c.at = now; ch = true; return done([200, { ok: true }]);
+    }
+    if (j.a === "no" && c.to === me) { c.st = j.busy ? "busy" : "no"; ch = true; return done([200, { ok: true }]); }
+    if (j.a === "end") { c.st = "end"; ch = true; return done([200, { ok: true }]); }
+    return done([400, { ok: false }]);
+  }
   liveOf(no) { const L = this.c.live?.[no] || {}; return Object.keys(L).filter(k => Date.now() - L[k] < 6 * 3600e3); }
   async op(j) {
     const c = this.c, me = String(j.me || "");
@@ -134,6 +169,7 @@ export class Chat {
     };
     const fail = err => [200, { ok: false, err }];
     const res = { ok: true }, op = j.op;
+    if (op === "call") { if (dirty) await this.save(); return this.call(j, me, friends(me), now); }
     if (op === "request") {
       const to = String(j.to || "").trim().toUpperCase();
       if (!NO_RE.test(to)) return fail("ばんごうは LM-0000-0000 の かたちで いれてね");   // まだ チャットを ひらいていない ひとにも しんせい できる（ひらいたら とどく）

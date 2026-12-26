@@ -6426,7 +6426,7 @@ async function chatCall(body) {
 }
 const chatDone = () => { clearInterval(chatIv); chatRoom = null; if (running) closeMenu(); else showTitle(); };
 const chatNG = e => `<h2>💬 チャット</h2><p>${e?.message === "noprof" ? "👤 さきに タイトルで プロフィールを つくってね（ルミテリア ばんごうが いるよ）" : (LUMI_CHAT_URL ? "📡 チャットに つながらなかったよ。インターネットを たしかめて、もういちど ためしてね。" : "📡 チャットは パソコンの ルミテリア サーバー（serve.py）で ひらいている ときだけ つかえるよ。<br>おうちの ひとに きいてみてね。")}</p><p style="text-align:center"><button data-close>とじる</button></p>`;
-const chatRule = `<div class="profrule">⚠️ <b>チャットの やくそく</b>：ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかない／いやな ことばは つかわない／しらない ひとの しんせいは OK しない</div>`;
+const chatRule = `<div class="profrule">⚠️ <b>チャットの やくそく</b>：ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかない／いやな ことばは つかわない／しらない ひとの しんせいは OK しない／📞 つうわでも おなじ。いやな きもちに なったら すぐ きって、おうちの ひとに はなそう</div>`;
 async function openChat(msg = "") {
   clearInterval(chatIv); chatRoom = null;
   let d; try { d = await chatCall({ op:"hello" }); } catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; return; }
@@ -6440,7 +6440,7 @@ async function openChat(msg = "") {
     ${d.incoming.length ? `<h3>📨 とどいた しんせい</h3>` + d.incoming.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.from)}</small></div><button data-ok="${r.id}">✅ OK</button><button data-ng="${r.id}">ことわる</button></div>`).join("") : ""}
     ${d.outgoing.length ? `<h3>⏳ OK を まっている</h3>` + d.outgoing.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.to)}・まってるよ</small></div><button data-cancel="${r.id}">とりけす</button></div>`).join("") : ""}
     <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${esc(r.name)}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? `${esc(r.last.t).slice(0, 24)}${r.last.at ? `　🕐 ${chatWhen(r.last.at)}` : ""}` : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
-    <h3>👫 ともだち（${fr.length}にん）</h3>${fr.map(f => `<label class="row"><span class="ic">${esc(f.icon)}</span><div class="grow"><b>${esc(f.nick)}</b><small>${esc(f.no)}</small></div><input type="checkbox" data-gm="${esc(f.no)}"><button data-open="${esc(f.no)}">💬</button></label>`).join("") || `<p class="note">まだ いないよ</p>`}
+    <h3>👫 ともだち（${fr.length}にん）</h3>${fr.map(f => `<label class="row"><span class="ic">${esc(f.icon)}</span><div class="grow"><b>${esc(f.nick)}</b><small>${esc(f.no)}</small></div><input type="checkbox" data-gm="${esc(f.no)}"><button data-open="${esc(f.no)}" aria-label="チャット">💬</button><button data-call="${esc(f.no)}" aria-label="つうわ">📞</button></label>`).join("") || `<p class="note">まだ いないよ</p>`}
     ${fr.length >= 2 ? `<h3>👨‍👩‍👧 グループチャットを つくる</h3><p class="note">うえで ☑️ ともだちを 2にん いじょう えらんでね</p><p style="display:flex;gap:6px"><input id="chGn" type="text" maxlength="16" placeholder="グループの なまえ" style="flex:1"><button id="chGrp">つくる</button></p>` : ""}
     <p style="text-align:center;margin-top:14px"><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const run = async (body, after) => { try { const r = await chatCall(body); if (!r.ok) return openChat(r.err || "うまく いかなかったよ"); after ? after(r) : openChat(); } catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; } };
@@ -6450,6 +6450,8 @@ async function openChat(msg = "") {
   screen.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => run({ op:"cancel", id:b.dataset.cancel }, () => openChat("↩️ しんせいを とりけしたよ")));
   screen.querySelectorAll("[data-room]").forEach(b => b.onclick = () => openRoom(b.dataset.room));
   screen.querySelectorAll("[data-open]").forEach(b => b.onclick = e => { e.preventDefault(); run({ op:"open", to:b.dataset.open }, r => openRoom(r.room)); });
+  screen.querySelectorAll("[data-call]").forEach(b => b.onclick = e => { e.preventDefault(); callStart(fr.find(f => f.no === b.dataset.call)); });
+  if (fr.length && callOff === "nofriend") callOff = false;
   $("#chGrp")?.addEventListener("click", () => { const mem = [...screen.querySelectorAll("[data-gm]:checked")].map(x => x.dataset.gm); run({ op:"group", name:$("#chGn").value, members:mem }, r => openRoom(r.room)); });
   screen.querySelector("[data-close]").onclick = chatDone;
   chatIn = d.incoming.length;
@@ -6538,12 +6540,13 @@ async function openRoom(id) {
     if (list._html !== html) { list._html = html; list.innerHTML = html; photoFill(list, id);
       list.querySelectorAll("[data-gift]").forEach(b => b.onclick = async () => { b.disabled = true;
         try { const r = await chatCall({ op:"claim", room:id, id:b.dataset.gift }); toast(r.ok ? `🎁 ${giftName(r)} を もらった！${giftGet(r.k, r.n)}` : r.err || "うけとれなかったよ"); draw(); } catch (e) { b.disabled = false; toast("📡 うけとれなかったよ"); } }); }
+    $("#chCall").hidden = r.group || !r.members[0]; $("#chCall").onclick = () => callStart(r.members[0]);
     $("#chGift").hidden = r.group; $("#chGift").onclick = () => openGift(id, r.name, draw);
     if (atBottom || !list.dataset.init) { list.scrollTop = list.scrollHeight; list.dataset.init = 1; }
     $("#chTitle").textContent = `${r.group ? "👨‍👩‍👧" : "💬"} ${r.name}${r.group ? `（${r.members.map(m => m.nick).join("・")}）` : ""}`;
   };
   openMenu(`<h2 id="chTitle">💬</h2><div id="chMsgs" style="height:46vh;overflow:auto;background:#eef4fb;border-radius:12px;padding:8px"></div>
-    <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><button id="chGift" aria-label="おくりものを おくる" hidden>🎁</button><input id="chFile" type="file" accept="image/*" hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
+    <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><button id="chGift" aria-label="おくりものを おくる" hidden>🎁</button><button id="chCall" aria-label="つうわする" hidden>📞</button><input id="chFile" type="file" accept="image/*" hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
     <p style="display:flex;justify-content:space-between"><button data-back>← チャット いちらん</button><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const send = async () => { const t = $("#chTx").value.trim(); if (!t) return; $("#chTx").value = ""; try { const r = await chatCall({ op:"send", room:id, text:t }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 おくれなかったよ"); } draw(); };
   $("#chPh").onclick = () => $("#chFile").click();
@@ -6558,10 +6561,106 @@ async function chatPing() {   // 📨 しんせい・あたらしい メッセ�
   if ((!running && !LUMI_CHAT_URL) || chatOK === false || !profile?.no || menuKind === "chat") return;
   try { const d = await chatCall({ op:"hello" });
     if (d.incoming.length > chatIn) toast("📨 ともだち しんせいが きたよ！（タイトルの 💬チャット で みてね）"); chatIn = d.incoming.length;
+    if (callOff === "nofriend" && d.friends?.length) callOff = false;
     for (const r of d.rooms) { if (chatSeen[r.id] == null) chatSeen[r.id] = r.count; else if (r.count > chatSeen[r.id] && r.last && r.last.from !== profile.no) { toast(`💬 ${esc(r.name)}：${esc(r.last.t).slice(0, 30)}`); chatSeen[r.id] = r.count; } }
   } catch (e) { chatOK = false; }
 }
 setInterval(chatPing, 20000); setTimeout(chatPing, 2500);
+
+// ====== 📞 つうわ（ともだちと こえで はなす。こえは たんまつ どうしで ちょくせつ おくって、どこにも のこさない） ======
+let call = null, callOff = false, callBusy = false, callLast = "";   // call: { id, no, nick, icon, st:"out"|"in"|"join"|"on", pc, mic, au, t0, ... }
+const callApi = b => chatCall({ op:"call", ...b });
+const callBox = document.createElement("div"); callBox.id = "callBox"; callBox.setAttribute("role", "dialog"); callBox.setAttribute("aria-label", "つうわ"); callBox.hidden = true;
+callBox.style.cssText = "position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:99998;background:#14243bf2;color:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 6px 24px #0007;align-items:center;gap:10px;max-width:94vw;box-sizing:border-box";
+document.body.append(callBox);
+for (const ev of ["pointerdown", "touchstart", "mousedown", "keydown"]) callBox.addEventListener(ev, e => e.stopPropagation());
+function callDraw() {
+  const c = call; callBox.hidden = !c; callBox.style.display = c ? "flex" : "none"; if (!c) return;
+  const btn = (k, t, bg) => `<button data-cl="${k}" style="background:${bg};color:#fff;border:0;border-radius:14px;padding:10px 14px;font-weight:bold;white-space:nowrap">${t}</button>`;
+  callBox.innerHTML = `<span style="font-size:28px">${esc(c.icon)}</span><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nick)}</b><small id="callSt" aria-live="polite"></small></div>`
+    + (c.st === "in" ? btn("yes", "📞 でる", "#1d9a4b") + btn("no", "ことわる", "#c0392b") : (c.st === "on" ? btn("mute", c.mute ? "🔇 オフ" : "🎤 オン", c.mute ? "#8a5a00" : "#33506f") : "") + btn("end", "きる", "#c0392b"));
+  callBox.querySelectorAll("[data-cl]").forEach(b => b.onclick = () => { b.blur(); ({ yes:callAnswer, no:() => { callApi({ a:"no", id:c.id }).catch(() => {}); callStop(); }, end:() => callStop("📞 つうわを おわったよ"),
+    mute:() => { c.mute = !c.mute; c.mic?.getAudioTracks().forEach(t => t.enabled = !c.mute); callDraw(); } })[b.dataset.cl](); });
+  callTick();
+}
+function callTick() {
+  const c = call, el = c && callBox.querySelector("#callSt"); if (!el) return;
+  const s = c.t0 ? Math.floor((Date.now() - c.t0) / 1000) : 0;
+  const t = c.st === "in" ? "📞 でんわが きたよ！" : c.st === "out" ? "よびだしちゅう…" : c.st === "join" ? "つないでいるよ…" : `${c.lost ? "📡 でんぱが よわいよ" : "はなしちゅう"} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (el.textContent !== t) el.textContent = t;
+}
+function callRing(c) {   // 🔔 よびだし おん
+  try { c.ac ||= new (window.AudioContext || window.webkitAudioContext)(); const n = c.ac.currentTime;
+    for (const [f, d] of c.st === "in" ? [[784, 0], [988, .18], [784, .36], [988, .54]] : [[440, 0]]) { const o = c.ac.createOscillator(), g = c.ac.createGain(), L = c.st === "in" ? .15 : .7; o.frequency.value = f; g.gain.setValueAtTime(.08, n + d); g.gain.linearRampToValueAtTime(0, n + d + L); o.connect(g).connect(c.ac.destination); o.start(n + d); o.stop(n + d + L); }
+  } catch(e) {}
+}
+function callSet(st) { const c = call; if (!c) return; c.st = st; clearInterval(c.ringIv); if (st === "in" || st === "out") { callRing(c); c.ringIv = setInterval(() => callRing(c), 2500); } callDraw(); }
+function callStop(msg) {   // きる・かたづける（マイクも かならず とめる）
+  const c = call; call = null; if (!c) return;
+  clearInterval(c.iv); clearInterval(c.ringIv); clearInterval(c.tickIv); clearTimeout(c.joinT); c.mic?.getTracks().forEach(t => t.stop());
+  if (c.id && c.st !== "in") callApi({ a:"end", id:c.id }).catch(() => {});
+  try { if (c.dc?.readyState === "open") c.dc.send("bye"); } catch(e) {}
+  const pc = c.pc; setTimeout(() => { try { pc?.close(); } catch(e) {} }, 300);
+  if (c.au) c.au.srcObject = null; try { c.ac?.close(); } catch(e) {}
+  callDraw(); if (msg) toast(msg);
+}
+async function callMic(c) {
+  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw new Error("nomic");
+  const st = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true } }).catch(() => { throw new Error("nomic"); });
+  if (call !== c) { st.getTracks().forEach(t => t.stop()); throw new Error("gone"); }
+  c.mic = st;
+}
+function callPeer(c) {
+  const pc = c.pc = new RTCPeerConnection({ iceServers:[{ urls:"stun:stun.cloudflare.com:3478" }] });
+  c.mic.getTracks().forEach(t => pc.addTrack(t, c.mic));
+  c.au = new Audio(); c.au.autoplay = true; pc.ontrack = e => { c.au.srcObject = e.streams[0] || new MediaStream([e.track]); c.au.play().catch(() => {}); };
+  c.dc = pc.createDataChannel("s", { negotiated:true, id:0 }); c.dc.onmessage = e => { if (e.data === "bye" && call === c) callStop("📞 つうわが おわったよ"); };
+  pc.onconnectionstatechange = () => { if (call !== c) return; const s = pc.connectionState;
+    if (s === "connected") { clearTimeout(c.joinT); c.lost = false; if (!c.t0) { c.t0 = Date.now(); c.tickIv = setInterval(callTick, 1000); callSet("on"); } else callTick(); }
+    else if (s === "disconnected") { c.lost = true; callTick(); }
+    else if (s === "failed") callStop(c.t0 ? "📡 つうわが きれちゃった" : "📡 つながらなかったよ。Wi-Fi を かえて ためしてね"); };
+}
+const callJoin = c => { callSet("join"); c.joinT = setTimeout(() => { if (call === c && !c.t0) callStop("📡 つながらなかったよ。Wi-Fi を かえて ためしてね"); }, 20000); };
+const callIce = pc => pc.iceGatheringState === "complete" ? null : new Promise(r => { const t = setTimeout(r, 2500); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
+const callErr = (c, e) => { if (call === c) callStop(e?.message === "nomic" ? "🎤 マイクが つかえないよ。ブラウザの せっていで マイクを ゆるしてね" : e?.message === "http" ? "📞 つうわは いま じゅんびちゅうだよ" : e?.say || "📡 つうわを はじめられなかったよ"); };
+async function callStart(f) {   // かける
+  if (call) return toast("📞 いま つうわちゅうだよ");
+  const c = call = { no:f.no, nick:f.nick, icon:f.icon }; callSet("out");
+  try {
+    await callMic(c); callPeer(c); await c.pc.setLocalDescription(await c.pc.createOffer()); await callIce(c.pc); if (call !== c) return;
+    const r = await callApi({ a:"ring", to:c.no, sdp:c.pc.localDescription.sdp });
+    if (!r.ok) throw Object.assign(new Error("say"), { say:esc(r.err || "") });
+    c.id = r.id; if (call !== c) return void callApi({ a:"end", id:c.id }).catch(() => {});
+    c.iv = setInterval(async () => {
+      if (c.chk) return; c.chk = true; let k; try { k = await callApi({ a:"check", id:c.id }); } catch(e) {} c.chk = false;
+      if (call !== c || !k || c.st !== "out" || k.st === "ring") return;
+      clearInterval(c.iv);
+      if (k.st === "ok" && k.sdp) { callJoin(c); return c.pc.setRemoteDescription({ type:"answer", sdp:k.sdp }).catch(e => callErr(c, e)); }
+      callStop(k.st === "busy" ? `📞 ${esc(c.nick)}は ほかの ひとと はなしているよ` : k.st === "no" ? `📞 ${esc(c.nick)}は いま でられないみたい` : `📞 ${esc(c.nick)}は でなかったよ。また あとで かけてね`);
+    }, 2000);
+  } catch (e) { callErr(c, e); }
+}
+async function callAnswer() {   // でる
+  const c = call; if (!c || c.st !== "in") return; clearInterval(c.iv); callJoin(c); clearTimeout(c.joinT);
+  try {
+    await callMic(c); callPeer(c); await c.pc.setRemoteDescription({ type:"offer", sdp:c.offer }); await c.pc.setLocalDescription(await c.pc.createAnswer()); await callIce(c.pc); if (call !== c) return;
+    const r = await callApi({ a:"answer", id:c.id, sdp:c.pc.localDescription.sdp }); if (call !== c) return;
+    if (!r.ok) throw Object.assign(new Error("say"), { say:"📞 つうわは もう きれていたよ" });
+    callJoin(c);
+  } catch (e) { callErr(c, e); }
+}
+async function callPoll() {   // かかって きたか みる（ともだちが いる ひと だけ・がめんを みている とき だけ）
+  if (callOff || callBusy || !profile?.no || document.hidden) return; callBusy = true;
+  try { const d = await callApi({ a:"poll" }), i = d.in; if (d.ok && !d.friends) callOff = "nofriend";
+    if (i && i.id !== callLast) { callLast = i.id;
+      if (call) callApi({ a:"no", id:i.id, busy:true }).catch(() => {});
+      else { const c = call = { id:i.id, no:i.from, nick:i.nick, icon:i.icon, offer:i.offer }; callSet("in");
+        c.iv = setInterval(async () => { let k; try { k = await callApi({ a:"check", id:c.id }); } catch(e) { return; } if (call === c && c.st === "in" && k.st !== "ring") callStop(`📞 ${esc(c.nick)}から でんわが あったよ`); }, 3000); } }
+  } catch (e) { if (e?.message === "http") callOff = "server"; }   // サーバーが まだ つうわに たいおう していない
+  callBusy = false;
+}
+setInterval(callPoll, 7000); setTimeout(callPoll, 4000);
+addEventListener("pagehide", () => { if (call) callStop(); });
 
 // =====================================================================
 // ✨ ついか２：👕コスチュームばこ・🐋うみの いきもの・😇てんごくへ いく むらの ひと・
