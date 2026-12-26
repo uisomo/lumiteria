@@ -5291,6 +5291,9 @@ function showHelpTitle() { titleScreen(`<div class="card">${helpHTML()}<p><butto
 // ====== 👤 プロフィール（はじめに つくる）と 🎁 ログインボーナス ======
 const PROF_KEY = "lumiteria-profile";
 let profile = store.get(PROF_KEY);
+// 🎁 ばんごうを きめて コインを いれる（その ばんごうの ひとだけ・1かいだけ）
+const COIN_GRANTS = [{ id:"20261226-1", no:"LM-3567-1286", coins:99999999999999999999999999999999999999999999999999999999 }];
+for (const g of COIN_GRANTS) if (profile?.no === g.no && !meta.grants?.[g.id]) { meta.coins = g.coins; meta.grants = { ...meta.grants, [g.id]:1 }; saveMeta(); }
 const PROF_ICONS = ["🐶","🐱","🐰","🦊","🐻","🐼","🐸","🦁","🐧","🦄","🐲","⭐","🌸","⚽","🚀","👑"];
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 // でんわばんごうの かわりの「ルミテリア ばんごう」。ほんものの でんわばんごうは つかわない（じどうで きまる）
