@@ -26,6 +26,7 @@
     background:#2a2440; border:2px solid #6a5f8f; border-radius:10px; cursor:pointer; }
   .choice:hover, .choice.sel { border-color:var(--accent); background:#3a3358; }
   .choice .ic { font-size:30px; width:40px; text-align:center; }
+  .choice.evo { border-color:#fff; background:linear-gradient(120deg,#7a2fb8,#d1447f 55%,#e59a1f); box-shadow:0 0 18px #ffd34d; } .choice.evo b { color:#fff6b0; } .choice .ev { color:#ffe27a; font-size:12px; }
   .choice b { color:var(--accent); } .choice small { display:block; opacity:.8; margin-top:2px; }
   .btn { font:inherit; font-weight:bold; font-size:17px; padding:12px 30px; border-radius:10px; border:3px solid var(--line); background:#3a3358; color:var(--accent); cursor:pointer; }
   .btn.sub { font-size:14px; padding:10px 18px; border-width:2px; background:#2a2440; color:var(--line); } .btn.sub.sure { background:#a8322f; color:#fff; }
@@ -79,7 +80,7 @@
     <div>
       <button class="tb go" id="startBtn">▶ スタート</button>
       <div class="best" id="bestBox"></div>
-      <p class="how">うごくだけで 星の ちからが じどうで こうげき！ 1ぷんごとに つよい 中ボスが くる。<br><b>5:00 の ボスを たおせば クリア。そのあとは エンドレスに ちょうせん！</b><br>PC：やじるし / WASD　スマホ：がめんを ドラッグ</p>
+      <p class="how">うごくだけで 星の ちからが じどうで こうげき！ 1ぷんごとに つよい 中ボスが くる。<br><b>5:00 の ボスを たおせば クリア。そのあとは エンドレスに ちょうせん！</b><br>🌟 Lv6の わざが 2つ そろうと、がったいして しんか！<br>PC：やじるし / WASD　スマホ：がめんを ドラッグ</p>
       <div class="tgrid"><button class="tb" id="setBtn">⚙️ せってい</button><button class="tb" id="survBtn">⚔️ ルミテリア サバイバー</button><button class="tb" data-home style="grid-column:1/3">🌈 ルミテリアに もどる</button></div>
     </div>
   </div>
@@ -111,6 +112,17 @@ const PASSIVES = {
   cool:  { icon:"⏳", name:"すなどけい",   max:5, desc:()=>"わざの間隔 -8%" },
   magnet:{ icon:"🧲", name:"ほしのじしゃく", max:5, desc:()=>"けいけんちを ひきよせる範囲 +40%" },
 };
+
+// 🌟 わざの しんか：Lv6 の わざ 2つが がったいして すごい わざに なる（もとの 2つは きえて、あいた ところに べつの わざを おぼえられる）
+const EVO_MAX = 3;
+const EVOS = {
+  galaxy:{ icon:"🌠", name:"ギャラクシー スター", from:["bolt","nova"],  desc:l => l===1 ? "おいかける 大きな星が 12こ とびだして、敵を つらぬく" : "星の数 +3・威力アップ" },
+  moon:  { icon:"🌕", name:"まんげつの けっかい", from:["orbit","aura"], desc:l => l===1 ? "10この 満月が 2じゅうに まわる。中の敵は おそくなる" : "月の数 +2・範囲と威力アップ" },
+  storm: { icon:"⛈️", name:"らいじんの あらし",   from:["zap","bolt"],   desc:l => l===1 ? "かみなりが 10かい おちて、敵を しびれさせる" : "回数 +3・威力アップ" },
+  hole:  { icon:"🌌", name:"ブラックホール",       from:["nova","aura"],  desc:l => l===1 ? "敵を すいこむ くろい あな。さいごに 大ばくはつ" : "範囲と威力アップ" },
+};
+const infoOf = k => WEAPONS[k] || PASSIVES[k] || EVOS[k];
+const evoOf = k => Object.values(EVOS).filter(E => E.from.includes(k));
 
 const ENEMY_TYPES = [
   { e:"🫧", hp:9,   spd:62,  dmg:8,  xp:1, r:13, t:0 },
@@ -147,7 +159,7 @@ function newGame() {
   G = {
     t:0, kills:0, running:true, paused:false, bossSpawned:false, endless:false, over100:0, bosses:0, mid:0, nextBoss:0, over:false,
     p:{ x:0, y:0, r:14, hp:100, maxhp:100, spd:150, inv:0, face:1, lv:1, xp:0, next:LV_GEMS, pend:0 },
-    weapons:{ bolt:1 }, passives:{}, cd:{},
+    weapons:{ bolt:1 }, passives:{}, evos:{}, fused:{}, holes:[], flash:0, cd:{},
     enemies:[], shots:[], gems:[], fx:[], texts:[], spawnAcc:0,
   };
   updateHud();
@@ -247,12 +259,35 @@ function fireWeapons(dt) {
       for (const e of G.enemies) if ((e.x-ox)**2+(e.y-oy)**2 < (e.r+12)**2 && !(e.orbitHit > 0)) { hurt(e, dmg); e.orbitHit = 0.4; }
     }
   }
+  // 🌟 しんかした わざ
+  const V = G.evos, up = l => (1 + (l-1)*.35)*pow;
+  if (V.galaxy && ready("galaxy", .8)) { const n = 9 + V.galaxy*3;
+    for (let i=0;i<n;i++) { const a = i*Math.PI*2/n + G.t; G.shots.push({ kind:"gal", home:true, x:p.x, y:p.y, vx:Math.cos(a)*400, vy:Math.sin(a)*400, r:12, dmg:42*up(V.galaxy), life:1.7, pierce:4 }); } }
+  if (V.moon) { const M = moonOf(), slow = (M.R2 + 20)**2;
+    for (const e of G.enemies) { const d2 = (e.x-p.x)**2+(e.y-p.y)**2; if (d2 < slow) e.slow = .3; }
+    for (const [mx, my] of M.at) for (const e of G.enemies) if ((e.x-mx)**2+(e.y-my)**2 < (e.r+18)**2 && !(e.orbitHit > 0)) { hurt(e, 60*up(V.moon)); e.orbitHit = .3; }
+    if (ready("moon", .5)) for (const e of G.enemies) if ((e.x-p.x)**2+(e.y-p.y)**2 < (M.R2+e.r)**2) hurt(e, 24*up(V.moon)); }
+  if (V.storm && ready("storm", 1)) { const on = G.enemies.filter(e => Math.abs(e.x-p.x) < VW/2 && Math.abs(e.y-p.y) < VH/2), boss = on.find(e => e.boss);
+    for (let i=0, n=7+V.storm*3; i<n && on.length; i++) { const s = boss && i < 3 ? boss : on[Math.random()*on.length|0]; G.fx.push({ zap:true, big:true, x:s.x, y:s.y, life:.3 });
+      for (const e of G.enemies) if ((e.x-s.x)**2+(e.y-s.y)**2 < 75**2) { hurt(e, 80*up(V.storm)); if (!e.boss) e.stun = .45; } } }
+  if (V.hole && ready("hole", 3.6)) { let bx = p.x, by = p.y, bn = -1;   // いちばん 敵が あつまっている ところに あける
+    for (let k=0;k<10 && G.enemies.length;k++) { const c = G.enemies[Math.random()*G.enemies.length|0]; if (Math.hypot(c.x-p.x, c.y-p.y) > 380) continue; let n = c.boss ? 12 : 0; for (const e of G.enemies) if ((e.x-c.x)**2+(e.y-c.y)**2 < 150**2) n++; if (n > bn) { bn = n; bx = c.x; by = c.y; } }
+    if (bn >= 0) G.holes.push({ x:bx, y:by, t:0, tick:0, R:90 + V.hole*15, dmg:up(V.hole) }); else G.cd.hole = .3; }
+  for (const h of G.holes) { h.t += dt; h.tick -= dt; const hit = h.tick <= 0; if (hit) h.tick = .25;
+    for (const e of G.enemies) { const dx = h.x-e.x, dy = h.y-e.y, d = Math.hypot(dx,dy) || 1; if (d < h.R*2) { if (!e.boss) { const q = Math.min(d, 230*dt); e.x += dx/d*q; e.y += dy/d*q; } if (hit && d < h.R + e.r) hurt(e, 34*h.dmg); } }
+    if (h.t > 2.4) { h.end = true; shake = .25; for (let i=0;i<26;i++) G.fx.push({ x:h.x, y:h.y, vx:(Math.random()-.5)*700, vy:(Math.random()-.5)*700, life:.4, c:i%2 ? "#c79bff" : "#fff" }); for (const e of G.enemies) if ((e.x-h.x)**2+(e.y-h.y)**2 < (h.R*1.5+e.r)**2) hurt(e, 230*h.dmg); } }
+  G.holes = G.holes.filter(h => !h.end);
   if (W.aura && ready("aura", 0.5)) {
     const R = 60 + W.aura*12;
     for (const e of G.enemies) if ((e.x-p.x)**2+(e.y-p.y)**2 < (R+e.r)**2) hurt(e, (3+W.aura*2)*pow);
   }
 }
 
+function moonOf() {   // 🌕 2じゅうに まわる 月の ばしょ
+  const l = G.evos.moon, n = 4 + l, R1 = 85 + l*6, R2 = 150 + l*12, at = [];
+  for (let i=0;i<n;i++) { const a = i*Math.PI*2/n; at.push([G.p.x+Math.cos(a+G.t*3)*R1, G.p.y+Math.sin(a+G.t*3)*R1], [G.p.x+Math.cos(a-G.t*2)*R2, G.p.y+Math.sin(a-G.t*2)*R2]); }
+  return { R1, R2, at };
+}
 // ===== 更新 =====
 function update(dt) {
   G.t += dt;
@@ -279,7 +314,8 @@ function update(dt) {
     if (e.dash || e.boss) { e.dashCd -= dt; if (e.dashCd <= 0 && d < 420) { e.dashCd = e.boss ? 5 : e.dash; e.dashT = .55; } if (e.dashT > 0) e.dashT -= dt; }   // とっしん
     const v = e.spd * (e.dashT > 0 ? 2.6 : 1) * (e.boss && e.hp < e.maxhp/2 ? 1.2 : 1);
     if (e.shoot && d < 460) { e.shootCd -= dt; if (e.shootCd <= 0) { e.shootCd = e.shoot; if (G.shots.length < 500) G.shots.push({ enemy:true, x:e.x, y:e.y, vx:dx/d*165, vy:dy/d*165, r:6, dmg:e.dmg*.7, life:3.5 }); } }
-    e.x += dx/d*v*dt; e.y += dy/d*v*dt; e.hit -= dt; e.orbitHit -= dt;
+    const vv = e.stun > 0 ? 0 : e.slow > 0 ? v*(e.boss ? .85 : .6) : v; e.stun -= dt; e.slow -= dt;
+    e.x += dx/d*vv*dt; e.y += dy/d*vv*dt; e.hit -= dt; e.orbitHit -= dt;
     if (d > Math.hypot(VW,VH)) { const a = Math.random()*Math.PI*2, r = Math.hypot(VW,VH)/2+40; e.x = p.x+Math.cos(a)*r; e.y = p.y+Math.sin(a)*r; }
     if (d < e.r + p.r && p.inv <= 0) { p.hp -= e.dmg; p.inv = 0.5; shake = 0.2; if (p.hp <= 0) return gameOver(); }
     if (e.boss) { e.shootCd -= dt; if (e.shootCd <= 0) { const mad = e.hp < e.maxhp/2; e.shootCd = e.cd * (mad ? .7 : 1); e.pat = (e.pat||0) + 1;   // はんぶん へると おこって はやく うつ
@@ -294,6 +330,7 @@ function update(dt) {
 
   // 弾
   for (const s of G.shots) {
+    if (s.home && s.life < 1.45) { const q = nearest(s.x, s.y, s.hitSet); if (q) { const a = Math.atan2(q.y-s.y, q.x-s.x), c = Math.atan2(s.vy, s.vx), d = Math.atan2(Math.sin(a-c), Math.cos(a-c)), n = c + Math.max(-9*dt, Math.min(9*dt, d)); s.vx = Math.cos(n)*460; s.vy = Math.sin(n)*460; } }
     s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt;
     if (s.enemy) { if ((s.x-p.x)**2+(s.y-p.y)**2 < (s.r+p.r)**2 && p.inv <= 0) { p.hp -= s.dmg; p.inv = 0.5; s.life = 0; shake = .2; if (p.hp <= 0) return gameOver(); } continue; }
     for (const e of G.enemies) {
@@ -331,18 +368,22 @@ function gainXp() {   // たま 1こ＝1。いちどに たくさん とって�
 // ===== レベルアップ =====
 function openLevelUp() {
   const opts = [];
-  for (const [k,w] of Object.entries(WEAPONS)) { const l = G.weapons[k]||0; if (l < w.max && (l>0 || Object.keys(G.weapons).length < 4)) opts.push({ k, w, l, type:"weapons" }); }
+  for (const [k,w] of Object.entries(WEAPONS)) { const l = G.weapons[k]||0; if (!G.fused[k] && l < w.max && (l>0 || Object.keys(G.weapons).length + Object.keys(G.evos).length < 4)) opts.push({ k, w, l, type:"weapons" }); }
   for (const [k,w] of Object.entries(PASSIVES)) { const l = G.passives[k]||0; if (l < w.max) opts.push({ k, w, l, type:"passives" }); }
-  if (!opts.length) { G.p.hp = Math.min(G.p.maxhp, G.p.hp + G.p.pend); G.over100 += G.p.pend; G.p.pend = 0; $("levelup").style.display = "none"; G.paused = false; return; }   // ぜんぶ さいだい：HPが 1 かいふく・こうげきが すこし つよく なる
+  const evo = Object.entries(EVOS).filter(([k,E]) => !G.evos[k] && E.from.every(f => G.weapons[f] === WEAPONS[f].max)).map(([k,w]) => ({ k, w, l:0, type:"evos", evo:true }));
+  for (const [k,l] of Object.entries(G.evos)) if (l < EVO_MAX) opts.push({ k, w:EVOS[k], l, type:"evos" });
+  if (!opts.length && !evo.length) { G.p.hp = Math.min(G.p.maxhp, G.p.hp + G.p.pend); G.over100 += G.p.pend; G.p.pend = 0; $("levelup").style.display = "none"; G.paused = false; return; }   // ぜんぶ さいだい：HPが 1 かいふく・こうげきが すこし つよく なる
   G.p.pend--;
   opts.sort(() => Math.random()-.5);
   const box = $("choices"); box.innerHTML = "";
-  opts.slice(0,3).forEach(o => {
-    const b = document.createElement("button"); b.className = "choice";
-    const lvTxt = o.l === 0 ? "NEW!" : `Lv${o.l} → ${o.l+1}`;
-    b.innerHTML = `<span class="ic">${o.w.icon}</span><span><b>${o.w.name}</b> <span style="font-size:12px">${lvTxt}</span><small>${o.w.desc(o.l+1)}</small></span>`;
+  evo.concat(opts).slice(0,3).forEach(o => {
+    const b = document.createElement("button"); b.className = "choice" + (o.evo ? " evo" : "");
+    const lvTxt = o.evo ? `🌟 しんか！ ${o.w.from.map(f => WEAPONS[f].icon).join("＋")}` : o.l === 0 ? "NEW!" : `Lv${o.l} → ${o.l+1}`;
+    b.innerHTML = `<span class="ic">${o.w.icon}</span><span><b>${o.w.name}</b> <span style="font-size:12px">${lvTxt}</span><small>${o.w.desc(o.l+1)}</small>${o.type === "weapons" ? `<small class="ev">🌟 ${evoOf(o.k).map(E => `${E.from.map(f => WEAPONS[f].icon).join("＋")}→${E.icon}`).join("　")}（どちらも Lv6で しんか）</small>` : ""}</span>`;
     b.onclick = () => {
       G[o.type][o.k] = o.l + 1;
+      if (o.evo) { for (const f of o.w.from) { delete G.weapons[f]; G.fused[f] = true; } G.flash = .8; shake = .4; G.p.inv = Math.max(G.p.inv, 1.5); banner(`🌟 しんか！ ${o.w.icon} ${o.w.name}！`);
+        for (let i=0;i<50;i++) { const a = i/50*6.283; G.fx.push({ x:G.p.x, y:G.p.y, vx:Math.cos(a)*(250+i%3*120), vy:Math.sin(a)*(250+i%3*120), life:.4, c:["#ffd34d","#ff9ef0","#8fe0ff"][i%3] }); } }
       if (o.k === "hp") { G.p.maxhp += 20; G.p.hp = Math.min(G.p.maxhp, G.p.hp+40); }
       if (G.p.pend > 0) { openLevelUp(); last = performance.now(); return; }
       $("levelup").style.display = "none"; G.paused = false; last = performance.now();
@@ -375,6 +416,10 @@ function draw(dt) {
   if (G.weapons.aura) { const R = 60 + G.weapons.aura*12;
     ctx.fillStyle = `rgba(255,230,120,${0.10+0.04*Math.sin(G.t*6)})`; ctx.beginPath(); ctx.arc(p.x,p.y,R,0,7); ctx.fill();
     ctx.strokeStyle = "rgba(255,230,120,.35)"; ctx.lineWidth = 2; ctx.stroke(); }
+  // 🌌 ブラックホール・🌕 けっかい
+  for (const h of G.holes) { const R = h.R*Math.min(1, h.t*4), q = ctx.createRadialGradient(h.x,h.y,R*.15,h.x,h.y,R*1.25); q.addColorStop(0,"#05020f"); q.addColorStop(.5,"rgba(40,10,90,.9)"); q.addColorStop(.8,"rgba(160,90,255,.45)"); q.addColorStop(1,"rgba(160,90,255,0)"); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(h.x,h.y,R*1.25,0,7); ctx.fill();
+    ctx.strokeStyle = "rgba(230,190,255,.8)"; ctx.lineWidth = 3; for (let i=0;i<3;i++) { ctx.beginPath(); ctx.arc(h.x,h.y,R*(.5+i*.25),h.t*6+i*2,h.t*6+i*2+2.2); ctx.stroke(); } }
+  if (G.evos.moon) { const M = moonOf(); ctx.fillStyle = `rgba(190,215,255,${.12+.04*Math.sin(G.t*5)})`; ctx.beginPath(); ctx.arc(p.x,p.y,M.R2+14,0,7); ctx.fill(); ctx.strokeStyle = "rgba(255,246,190,.55)"; ctx.lineWidth = 3; ctx.stroke(); }
   // けいけんち
   for (const g of G.gems) {
     if (g.heal) { ctx.font = "16px serif"; ctx.fillText("🍖", g.x, g.y); continue; }
@@ -393,18 +438,20 @@ function draw(dt) {
   // 弾
   for (const s of G.shots) {
     if (s.enemy) { ctx.fillStyle = "#b04bff"; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill(); ctx.fillStyle = "#f0d0ff"; ctx.beginPath(); ctx.arc(s.x,s.y,s.r/2,0,7); ctx.fill(); continue; }
+    if (s.kind === "gal") { ctx.globalAlpha = .35; ctx.strokeStyle = "#ff9ef0"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(s.x-s.vx*.07,s.y-s.vy*.07); ctx.stroke(); ctx.globalAlpha = 1; drawStar(s.x,s.y,s.r+4,"#ff9ef0",G.t*8); drawStar(s.x,s.y,s.r-2,"#fffbd0",G.t*8); continue; }
     drawStar(s.x, s.y, s.r, s.kind === "nova" ? "#ffb4f0" : "#ffe36b", G.t*10);
   }
   // つきのわ
   if (G.weapons.orbit) { const n = G.weapons.orbit+1, R = 70 + G.weapons.orbit*4; ctx.font = "22px serif";
     for (let i=0;i<n;i++) { const a = G.t*3.2 + i*Math.PI*2/n; ctx.fillText("🌙", p.x+Math.cos(a)*R, p.y+Math.sin(a)*R); } }
+  if (G.evos.moon) { ctx.font = "32px serif"; for (const [x,y] of moonOf().at) ctx.fillText("🌕", x, y); }
   // プレイヤー
   drawHero(p);
   // エフェクト
   for (const f of G.fx) {
     if (f.zap) { ctx.strokeStyle = `rgba(200,230,255,${f.life*4})`; ctx.lineWidth = 4; ctx.beginPath(); let yy = f.y-300; ctx.moveTo(f.x, yy);
       while (yy < f.y) { yy += 40; ctx.lineTo(f.x + (Math.random()-.5)*30, Math.min(yy, f.y)); } ctx.stroke();
-      ctx.fillStyle = `rgba(255,255,200,${f.life*2})`; ctx.beginPath(); ctx.arc(f.x,f.y,50,0,7); ctx.fill(); }
+      ctx.fillStyle = `rgba(255,255,200,${f.life*2})`; ctx.beginPath(); ctx.arc(f.x,f.y,f.big ? 75 : 50,0,7); ctx.fill(); }
     else { ctx.fillStyle = f.c; ctx.globalAlpha = f.life*2.5; ctx.fillRect(f.x-2, f.y-2, 4, 4); ctx.globalAlpha = 1; }
   }
   ctx.font = "bold 14px sans-serif";
@@ -412,6 +459,7 @@ function draw(dt) {
   ctx.globalAlpha = 1;
   ctx.restore();
 
+  if (G.flash > 0) { G.flash -= dt; ctx.fillStyle = `rgba(255,250,210,${Math.max(0, G.flash)})`; ctx.fillRect(0,0,VW,VH); }
   if (bannerT > 0) { bannerT -= dt; ctx.globalAlpha = Math.min(1, bannerT);
     ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#000"; ctx.fillText(bannerText, VW/2+2, VH*0.3+2);
     ctx.fillStyle = "#ffd34d"; ctx.fillText(bannerText, VW/2, VH*0.3); ctx.globalAlpha = 1; }
@@ -447,7 +495,7 @@ function updateHud() {
 function togglePause() {
   if (!G || G.over || !G.running || $("levelup").style.display === "flex") return;
   G.paused = !G.paused; $("pause").style.display = G.paused ? "flex" : "none";
-  if (G.paused) $("pauseInfo").innerHTML = Object.entries({...G.weapons, ...G.passives}).map(([k,l]) => `${(WEAPONS[k]||PASSIVES[k]).icon} ${(WEAPONS[k]||PASSIVES[k]).name} Lv${l}`).join("<br>") + (G.over100 ? `<br>💥 げんかいとっぱ こうげき +${Math.round(G.over100*.4)}%` : "");
+  if (G.paused) $("pauseInfo").innerHTML = Object.entries({...G.evos, ...G.weapons, ...G.passives}).map(([k,l]) => `${infoOf(k).icon} ${infoOf(k).name} Lv${l}`).join("<br>") + (G.over100 ? `<br>💥 げんかいとっぱ こうげき +${Math.round(G.over100*.4)}%` : "");
   last = performance.now();
 }
 function finish(title, text, cleared) { G.over = true; $("endTitle").textContent = title; $("endText").innerHTML = text + (record(cleared) ? '<br><b style="color:#ffd34d">🏆 さいこう きろく！</b>' : ""); $("endlessP").style.display = cleared ? "" : "none"; $("end").style.display = "flex"; }
@@ -481,6 +529,7 @@ document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { locati
 $("titleBtn").onclick = () => { $("end").style.display = "none"; newGame(); G.running = false; $("title").style.display = "flex"; };
 $("pausebtn").onclick = togglePause;
 showBest(); newGame(); G.running = false; // タイトル画面の背景用
+window.__hosi = { get G() { return G; }, newGame, update, draw, openLevelUp, WEAPONS, PASSIVES, EVOS };
 requestAnimationFrame(frame);
 </script>
 </body>

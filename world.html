@@ -272,6 +272,7 @@
     <button id="bPhone" hidden>📱 スマホ<kbd>P</kbd></button>
     <button id="bMission">📋 ミッション<kbd>M</kbd></button>
     <button id="bChest">🧰 たからばこ<kbd>T</kbd></button>
+    <button id="bTmap">🗺️ たからの ちず</button>
     <button id="bDress">👕 きがえ<kbd>C</kbd></button>
     <button id="bView">👀 してん<kbd>V</kbd></button>
     <button id="bHelp">❓ そうさ<kbd>H</kbd></button>
@@ -2204,6 +2205,86 @@ function updateEventItems(dt) { if (evItems.length) clearEventItems(); return;  
   }
 }
 
+// ====== 🗺️ たからの ちず（✕じるしを さがして ほると たからばこ） ======
+const TMAP_COST = 500, TMAP_W = 260;   // ちずの ねだん・ちずに うつる ひろさ
+let TR = null, trT = 0;
+function treasureSpot() {   // りくの あきち（たてもの・どうろ・かべを よける）
+  const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z, lines = roadLines();
+  for (let k = 0; k < 900; k++) { const far = k < 600 ? [45, 170] : [20, 420], a = Math.random()*6.283, d = far[0] + Math.random()*(far[1]-far[0]), x = Math.round(px + Math.cos(a)*d), z = Math.round(pz + Math.sin(a)*d);
+    if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20) continue;
+    let lo = 1e9, hi = -1e9; for (const [i, j] of [[0,0],[3,0],[-3,0],[0,3],[0,-3]]) { const h = groundAt(x+i, z+j); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (lo < 1.2 || hi > 24 || hi - lo > 3 || origAt(x,z) - groundAt(x,z) > .5) continue;
+    if (k < 600) { let sea = 0; for (let i=1;i<20;i++) if (origAt(px + (x-px)*i/20, pz + (z-pz)*i/20) < .2) sea++; if (sea > 1) continue; }   // なるべく うみを わたらなくて いい ところ
+    if (S.builds.some(b => Math.hypot(b.x-x, b.z-z) < (BUILDS[b.type]?.clear || 2) + 7)) continue;
+    if (colliders.some(c => c.maxX > x-4 && c.minX < x+4 && c.maxZ > z-4 && c.minZ < z+4)) continue;
+    if (S.lair && Math.abs(x-S.lair.x) < LAIR_HW+10 && Math.abs(z-S.lair.z) < LAIR_HW+10) continue;
+    if (S.dragon && Math.hypot(S.dragon.x-x, S.dragon.z-z) < 20) continue;
+    if (lines.some(([L, w]) => L.some((q, i) => i && segDist(x, z, L[i-1], q) < w))) continue;
+    return { x, z }; }
+  return null;
+}
+function drawTreasureMap(cv) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, m = S.tmap, sc = W/TMAP_W, cx = m.x + m.ox, cz = m.z + m.oz, scr = (x, z) => [W/2 + (x-cx)*sc, H/2 + (z-cz)*sc], c = 6;
+  for (let y = 0; y < H; y += c) for (let x = 0; x < W; x += c) { const wx = cx + (x+c/2-W/2)/sc, wz = cz + (y+c/2-H/2)/sc, h = origAt(wx, wz), b = biome(wx, wz, h);
+    g.fillStyle = h < 0 ? "#9fb9b4" : h < .9 ? "#ead9a6" : h > 15 ? "#b39a72" : b === "snow" ? "#f1e8d2" : b === "forest" ? "#bfb673" : b === "mountain" ? "#c7ad80" : "#dcc78c"; g.fillRect(x, y, c, c); }
+  drawRoadsOn(g, scr, 3); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "17px serif";
+  for (const b of S.builds) { const [x, y] = scr(b.x, b.z); if (x < 14 || y < 14 || x > W-14 || y > H-14) continue; const K = BUILDS[b.type]?.kind; if (K === "house") g.fillText(b.mine ? "🏠" : "🏡", x, y); else if (b.type === "hvgate") g.fillText("😇", x, y); else if (b.type === "station") g.fillText("🚉", x, y); }
+  const [tx, ty] = scr(m.x, m.z), px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z; let [ax, ay] = scr(px, pz); const out = ax < 16 || ay < 16 || ax > W-16 || ay > H-16; ax = clamp(ax, 16, W-16); ay = clamp(ay, 16, H-16);
+  g.setLineDash([9, 8]); g.strokeStyle = "#7a3b12"; g.lineWidth = 3; g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo((ax+tx)/2 + 24, (ay+ty)/2 - 24, tx, ty); g.stroke(); g.setLineDash([]);
+  g.lineCap = "round"; for (const [col, w] of [["#fff4d0", 13], ["#d3202f", 8]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(tx-12, ty-12); g.lineTo(tx+12, ty+12); g.moveTo(tx+12, ty-12); g.lineTo(tx-12, ty+12); g.stroke(); }
+  g.fillStyle = "#2b6fd6"; g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.arc(ax, ay, 9, 0, 6.283); g.fill(); g.stroke(); g.font = "bold 15px sans-serif"; g.lineWidth = 4; g.strokeText("きみ", ax, ay + (ay > H-34 ? -19 : 20)); g.fillText("きみ", ax, ay + (ay > H-34 ? -19 : 20));
+  const e = g.createRadialGradient(W/2, H/2, H*.35, W/2, H/2, W*.62); e.addColorStop(0, "rgba(90,50,10,0)"); e.addColorStop(1, "rgba(90,50,10,.6)"); g.fillStyle = e; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#5a2d0c"; g.font = "bold 17px sans-serif"; g.fillText("▲ きた", W-36, 20);
+}
+function openTreasure() {
+  if (!running) return; if (buildMode) setBuild(null);
+  if (S.guest) return toast("🗺️ たからの ちずは じぶんの せかいで つかえるよ");
+  const m = S.tmap, n = S.tmaps||0, px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z, d = m ? Math.round(Math.hypot(m.x-px, m.z-pz)) : 0;
+  openMenu(`<h2>🗺️ たからの ちず</h2>
+    ${m ? `<canvas id="tmapCv" width="480" height="330" style="display:block;width:100%;height:auto;max-width:480px;margin:6px auto;border-radius:10px;border:6px double #7a4a1c" aria-label="たからの ちず"></canvas><p class="stat">❌ たからまで <b>${d}m</b>${inside ? "（そとに でてから さがそう）" : ""}</p>
+      <p class="note">みぎうえの ちずの ❌を めざそう。じめんの ❌の うえで ${isTouch ? "⛏️" : "2"}（ほる）を なんかいか おすと、たからばこが でてくるよ！</p>`
+    : `<p>ちずを ひらくと、せかいの どこかに ❌じるしが つくよ。そこを ほると 🧰 たからばこ！</p>`}
+    <p class="stat">📜 もっている ちず：<b>${n}</b>まい　🏆 みつけた たから：<b>${S.tfound||0}</b>こ</p>
+    <p style="text-align:center;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${m ? `<button data-tnew ${n ? "" : "disabled"}>📜 べつの ちずに かえる（1まい つかう）</button>` : `<button class="big" data-tnew ${n ? "" : "disabled"}>📜 ちずを ひらく</button>`}<button data-tbuy ${meta.coins >= TMAP_COST ? "" : "disabled"}>🪙${yen(TMAP_COST)} で ちずを かう</button></p>
+    <p class="note">ちずは まいにち 1まい もらえる（3まいまで）。じめんを ほっていると みつかる ことも あるよ</p>
+    <p style="text-align:center;margin-top:12px"><button data-close>とじる</button></p>`, "tmap");
+  if (m) drawTreasureMap($("#tmapCv"));
+  screen.querySelector("[data-tnew]").onclick = () => { if (!(S.tmaps > 0)) return; const p = treasureSpot(); if (!p) return toast("🗺️ この ちかくには たからが ないみたい。べつの ばしょで ひらいてね");
+    S.tmaps--; S.tmap = { ...p, ox:R(-60, 60), oz:R(-35, 35) }; save(); mapT = 0; openTreasure(); };
+  screen.querySelector("[data-tbuy]").onclick = () => { if (meta.coins < TMAP_COST) return; addCoins(-TMAP_COST); S.tmaps = (S.tmaps||0) + 1; save(); openTreasure(); };
+  screen.querySelector("[data-close]").onclick = closeMenu;
+}
+function treasureDig(x, z, nd) {
+  if (S.guest || inside) return;
+  const m = S.tmap;
+  if (m && Math.hypot(m.x-x, m.z-z) < 3.4) { if (nd >= 1.6) return treasureFound(); return toast("⛏️ ザクッ… この したに なにか あるぞ！ もっと ほろう"); }
+  if (Math.random() < .03) { S.tmaps = (S.tmaps||0) + 1; toast("📜 つちの なかから「たからの ちず」が でてきた！ 🗺️ ボタンで ひらいてね"); }
+}
+function treasureFound() {
+  const m = S.tmap, y = Math.max(groundAt(m.x, m.z), origAt(m.x, m.z)); S.tmap = null; S.tfound = (S.tfound||0) + 1;
+  const lucky = S.tfound % 5 === 0, box = CHESTS.find(c => c.id === (lucky ? "lumi" : pickW([{ w:4, id:"iron" }, { w:5, id:"gold" }, { w:3, id:"rainbow" }, { w:1, id:"lumi" }]).id));
+  const got = applyLoot([{ coins:R(300, 900) }, ...box.roll()]); if (Math.random() < .35) { S.tmaps = (S.tmaps||0) + 1; got.push("📜 たからの ちず ×1"); }
+  cnt("treasure"); addXP(40); save(); mapT = 0;
+  if (TR) scene.remove(TR.g);
+  const g = new THREE.Group(), wood = Lam(0x8a4f22), gold = new THREE.MeshStandardMaterial({ color:0xffc83a, emissive:0x6a4200, emissiveIntensity:.6, metalness:.3, roughness:.35 }), add = (w, h, d, mat, x, y, z, par = g) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); q.position.set(x, y, z); q.castShadow = true; par.add(q); return q; };
+  add(1.9, .9, 1.2, wood, 0, .45, 0); for (const x of [-.8, 0, .8]) add(.16, .94, 1.26, gold, x, .46, 0); add(1.6, .2, .9, gold, 0, .88, 0);
+  const lid = new THREE.Group(); lid.position.set(0, .92, -.6); g.add(lid); add(1.9, .4, 1.2, wood, 0, .2, .6, lid); for (const x of [-.8, 0, .8]) add(.16, .44, 1.26, gold, x, .21, .6, lid); add(.3, .34, .12, gold, 0, .05, 1.24, lid);
+  const ray = new THREE.Mesh(new THREE.CylinderGeometry(2.4, .7, 14, 24, 1, true), new THREE.MeshBasicMaterial({ color:0xffe27a, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })); ray.position.y = 8; g.add(ray);
+  g.position.set(m.x, y - 1, m.z); g.rotation.y = Math.atan2(P.x-m.x, P.z-m.z); scene.add(g); TR = { m:null, g, lid, ray, t:0, y, box, got, lucky, chest:true };
+  for (let i=0;i<5;i++) bits(m.x + Math.cos(i*1.257)*1.2, y + .6, m.z + Math.sin(i*1.257)*1.2, [0xffd34d, 0x8a5a2a][i%2], 9);
+  toast(lucky ? `🌈 ${S.tfound}こめの たから！ とくべつな たからばこだ！！` : "🎉 たからばこを みつけた！！");
+}
+function treasureTick(dt) {
+  if (!S || S.guest) { if (TR) { scene.remove(TR.g); TR = null; } return; }
+  if ((trT -= dt) <= 0) { trT = 1; if (S.tmapDay !== S.day) { const first = S.tmaps == null; S.tmapDay = S.day; if ((S.tmaps||0) < 3) { S.tmaps = (S.tmaps||0) + 1; if (first) setTimeout(() => toast("🗺️ 「たからの ちず」を もらった！ 🗺️ ボタンか 🎒もちもの から ひらいて、❌を さがそう"), 12000); } } }
+  if (TR?.chest) { const f = TR; f.t += dt; f.g.position.y = f.y - 1 + Math.min(1.05, f.t*2.2); const o = clamp((f.t - .8)*2, 0, 1); f.lid.rotation.x = -1.9*o; f.ray.material.opacity = .4*o*clamp(9 - f.t, 0, 1);
+    if (f.t > 1.7 && !f.done && !menuOpen) { f.done = true; openMenu(`<div class="openfx done"><span class="ci">${f.box.icon}</span><h2>✨ たからばこの なかみ ✨</h2><div class="loot">${f.got.map(q => `<span>${q}</span>`).join("")}</div></div><p class="stat">🏆 みつけた たから：<b>${S.tfound}</b>こ</p><p style="text-align:center"><button class="big" data-close>やったー！</button></p>`, "tfound"); screen.querySelector("[data-close]").onclick = closeMenu; }
+    if (f.t > 10 && f.done) { scene.remove(f.g); TR = null; } return; }
+  const m = S.tmap; if (TR && TR.m !== m) { scene.remove(TR.g); TR = null; } if (!m) return;
+  if (!TR) { const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color:0xe0202f }); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(3.4, .12, .6), mat); q.rotation.y = s*Math.PI/4; g.add(q); }
+    const ray = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 26, 16, 1, true), new THREE.MeshBasicMaterial({ color:0xff5a4a, transparent:true, opacity:.22, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })); ray.position.y = 13; g.add(ray); scene.add(g); TR = { m, g, ray }; }
+  TR.g.visible = !inside; let hi = -1e9; for (const [i, j] of [[0,0],[1.1,1.1],[-1.1,1.1],[1.1,-1.1],[-1.1,-1.1]]) hi = Math.max(hi, groundAt(m.x+i, m.z+j)); TR.g.position.set(m.x, (origAt(m.x, m.z) - groundAt(m.x, m.z) > .4 ? groundAt(m.x, m.z) + .5 : hi + .12), m.z); TR.ray.material.opacity = .16 + Math.sin(performance.now()/300)*.07;
+}
 // ====== チケット と たからばこ ======
 function claimed() {   // ミッション 1こ たっせいごとに チケット 1まい
   S.mClaims = (S.mClaims||0) + 1; S.tickets = (S.tickets||0) + 1;
@@ -2296,6 +2377,9 @@ function drawMap() {
     let [sx, sy] = toScr(S.lair.x, S.lair.z); const dd = Math.hypot(sx-C, sy-C); if (dd > R0) { sx = C + (sx-C)/dd*R0; sy = C + (sy-C)/dd*R0; }
     mctx.font = "24px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle"; mctx.fillStyle = "#7a1fa2"; mctx.strokeStyle = "#ff4d5e"; mctx.lineWidth = 3;
     mctx.beginPath(); mctx.arc(sx, sy, 16, 0, 6.283); mctx.fill(); mctx.stroke(); mctx.fillText("👾", sx, sy+2); }
+  if (S.tmap && !S.guest) {   // 🗺️ たからの ❌
+    let [sx, sy] = toScr(S.tmap.x, S.tmap.z); const dd = Math.hypot(sx-C, sy-C); if (dd > R0) { sx = C + (sx-C)/dd*R0; sy = C + (sy-C)/dd*R0; }
+    mctx.font = "28px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle"; mctx.fillStyle = "#fff4d0"; mctx.beginPath(); mctx.arc(sx, sy, 17, 0, 6.283); mctx.fill(); mctx.fillText("❌", sx, sy+2); }
   for (const d of drops) { const [sx, sy] = toScr(d.x, d.z); mctx.fillStyle = "#ffffff"; mctx.fillRect(sx-3, sy-3, 6, 6); }
   if (evItems.length) { const g = curEvent().get[0]; mctx.font = "26px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle";
     for (const it of evItems) { const [sx, sy] = toScr(it.x, it.z); mctx.fillText(g, sx, sy); } }
@@ -2314,6 +2398,7 @@ function drawMap() {
   $("#mapcap").innerHTML = nearest ? `🏠 じぶんの家まで <b>${Math.round(nd)}m</b>` : `🏠 まだ じぶんの家が ないよ（${isTouch ? "🏠たてる" : "6"}で たてよう）`;
   if (guideKey() && GUIDES[guideKey()]) { const G = GUIDES[guideKey()], gd = guideAt ? Math.round(Math.hypot(guideAt.x-px, guideAt.z-pz)) : null;
     $("#mapcap").innerHTML = `<b style="color:#ffd34d">🧭 ${G.icon} ${G.name}${gd == null ? "：ちかくに みつからないよ" : gd < 4 ? "：ここだよ！" : `まで ${gd}m`}</b><br>` + $("#mapcap").innerHTML; }
+  if (S.tmap && !S.guest) $("#mapcap").innerHTML += `<br>❌ たからまで <b>${Math.round(Math.hypot(S.tmap.x-px, S.tmap.z-pz))}m</b>`;
   if (S.lair) $("#mapcap").innerHTML += `<br>👾 てきの アジトまで <b>${Math.round(Math.hypot(S.lair.x-px, S.lair.z-pz))}m</b>`;
 }
 
@@ -2391,6 +2476,7 @@ $("#info").querySelector(".tgl").textContent = $("#info").classList.contains("mi
 $("#info").addEventListener("click", () => { const m = $("#info").classList.toggle("mini");
   $("#info").querySelector(".tgl").textContent = m ? "▼" : "▲"; try { localStorage.setItem("lumi-info-mini", m ? "1" : "0"); } catch {} });
 $("#bBag").onclick = () => !menuOpen && openBag();
+$("#bTmap").onclick = () => !menuOpen && openTreasure();
 $("#bCraft").onclick = () => !menuOpen && openCraft();
 $("#bBuild").onclick = () => !menuOpen && openBuild();
 $("#bFriend").onclick = () => !menuOpen && toggleFriend();
@@ -2533,7 +2619,7 @@ function digAt(x, z, r) {
   const NAME = { stone:"石", iron:"てつこうせき", goldbar:"きん", diamond:"ダイヤモンド", emerald:"エメラルド", ruby:"ルビー" };
   for (const [k,n] of found) { gain(k, n, k === "stone" ? "" : `⛏️ ${NAME[k]}を はっけん！ `);
     if (k !== "stone") bits(x, groundAt(x,z)+.6, z, { iron:0xb87545, goldbar:0xffd34d, diamond:0x7fe8ff, emerald:0x2ecc71, ruby:0xe0245e }[k], 14); }
-  checkDragon(x, z, nd);
+  checkDragon(x, z, nd); treasureDig(x, z, nd);
   if (!S.deepTip && nd >= 3) { S.deepTip = true; toast("🕳️ ふかく ほるほど てつ → きん → ダイヤ・エメラルド・ルビーが でてくるよ！"); }
 }
 // たべる（k が ないときは じどうで えらぶ）
@@ -2611,6 +2697,7 @@ function openBag() {
   const left = Math.max(0, STARVE_DAYS - S.hunger);
   openMenu(`<h2>🎒 もちもの</h2>
     <p class="stat">❤️ HP ${Math.ceil(S.hp)} / ${maxHP()}　🍙 おなか：あと <b>${left.toFixed(1)}日</b> で たおれちゃう　😴 あと <b>${Math.max(0, SLEEP_DAYS - S.sleep).toFixed(1)}日</b> ねないと しんでしまう</p>
+    ${S.guest ? "" : `<p style="text-align:center"><button data-tmap>🗺️ たからの ちず（📜 ${S.tmaps||0}まい）</button></p>`}
     <h3>🍽️ たべもの</h3><div class="inv">${food || '<p class="note">たべものが ないよ。おうちの おかあさんに ごはんを もらおう</p>'}</div>
     <h3>🧱 ざいりょう</h3><div class="inv">${MAT_KEYS.map(cell).join("")}</div>
     <h3>🛠️ どうぐ</h3><div class="inv">${tools || '<p class="note">まだ ないよ（5 クラフトで つくれる）</p>'}</div>
@@ -2625,6 +2712,7 @@ function openBag() {
     <h3>🤝 ともだち</h3><p>${esc(S.friendName)}：<b>${!S.friendOn ? "なし（ひとりで ぼうけん）" : S.friendAuto ? "じどうモード（きょうりょくしてくれる）" : "てうごきモード（2人プレイ）"}</b> <button data-fr>きりかえ<kbd>9</kbd></button></p>
     <p style="text-align:center;margin-top:14px"><button data-close>とじる<kbd>4</kbd></button></p>`, "bag");
   screen.querySelectorAll("[data-eat]").forEach(b => b.onclick = () => { eat(b.dataset.eat, true); openBag(); });
+  { const tb = screen.querySelector("[data-tmap]"); if (tb) tb.onclick = openTreasure; }
   screen.querySelectorAll("[data-med]").forEach(b => b.onclick = () => { useMed(b.dataset.med); openBag(); });
   { const sb = screen.querySelector("[data-santa]"); if (sb) sb.onclick = openSantaPanel; }
   screen.querySelectorAll("[data-place]").forEach(b => b.onclick = () => { if (inside) return toast("そとに でてから たててね"); closeMenu(); setBuild(b.dataset.place); toast(`${ITEMS[b.dataset.place][0]} まえに みどりの かげが でたら ${isTouch ? "✊" : "1 / クリック"} で たてる`); });
@@ -6534,7 +6622,7 @@ function worldExtrasStart() {
   DF = null; calcTownZones(); buildFences(); showDragon(); buildLair(); buildRails(); buildSea(); spawnTnhi();
 }
 function worldExtrasTick(dt, light) {
-  townNight(dt, light); dragonTick(dt); lairTick(dt); hvGateTick(); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
+  townNight(dt, light); dragonTick(dt); treasureTick(dt); lairTick(dt); hvGateTick(); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
   if (S.lair) { const L = S.lair, M = LAIR_HW - 1.6;   // 👾 アジトの てきは アジトの なかだけ
     for (const e of enemies) if (e.lair) { e.x = clamp(e.x, L.x - M, L.x + M); e.z = clamp(e.z, L.z - M, L.z + M); }
     if (!inside && inLairBox(P.x, P.z)) { hemi.intensity *= .4; sun.intensity *= .3; scene.fog.color.lerp(new THREE.Color(0x1a0f2a), .5); } }
@@ -7618,7 +7706,7 @@ function updateMoon(dt) {
   renderInfo();
 }
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
-window.__dbg.ex = { animals, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
+window.__dbg.ex = { animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
 </script>
 </body>
