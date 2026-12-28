@@ -1002,6 +1002,7 @@ function makeBuild(type) {
   if (type === "airport" || type === "airport2" || type === "dept") return makeExtraBuild(type);
   if (type === "station") return makeStationBuild();
   if (type === "rocket") return makeRocketPad();
+  if (type === "hvgate") return makeHvGate();
   if (type === "tnhi") return makeTnhiBuild();
   if (type === "tnhib") return makeTnhiBuild(true);
   if (Object.hasOwn(FUN, type)) return makeFunBuild(type);
@@ -2249,7 +2250,7 @@ function drawMap() {
       mctx.fillStyle = b.mine ? "#ffd34d" : "#ff8ac8"; mctx.beginPath(); mctx.arc(sx, sy, 17, 0, 6.283); mctx.fill(); mctx.fillText(b.mine ? "🏠" : "👩", sx, sy+2); }
     else { mctx.fillStyle = "#c9b79a"; mctx.fillRect(sx-6, sy-6, 12, 12); }
   }
-  for (const b of S.builds) { const ic = b.type === "fountain" && b.label?.startsWith("🧒") ? "🧒" : b.type === "xtree" && b.label ? "🎄" : b.type === "school" ? "🏫" : b.type === "post" ? "📮" : b.type === "pharmacy" ? "🏥" : b.type === "hospital" ? "🏨" : b.type === "dentist" ? "🦷" : b.type === "cardealer" ? "🚙" : b.type === "firestation" ? "🚒" : (b.type === "airport" || b.type === "airport2") ? "✈️" : b.type === "dept" ? "🏬" : b.type === "station" ? "🚉" : b.type === "tnhi" ? "🛡️" : b.type === "rocket" ? "🚀" : Object.hasOwn(FUN, b.type) ? FUN[b.type].icon : null; if (!ic) continue;
+  for (const b of S.builds) { const ic = b.type === "fountain" && b.label?.startsWith("🧒") ? "🧒" : b.type === "xtree" && b.label ? "🎄" : b.type === "school" ? "🏫" : b.type === "post" ? "📮" : b.type === "pharmacy" ? "🏥" : b.type === "hospital" ? "🏨" : b.type === "dentist" ? "🦷" : b.type === "cardealer" ? "🚙" : b.type === "firestation" ? "🚒" : (b.type === "airport" || b.type === "airport2") ? "✈️" : b.type === "dept" ? "🏬" : b.type === "station" ? "🚉" : b.type === "tnhi" ? "🛡️" : b.type === "rocket" ? "🚀" : b.type === "hvgate" ? "😇" : Object.hasOwn(FUN, b.type) ? FUN[b.type].icon : null; if (!ic) continue;
     let [sx, sy] = toScr(b.x, b.z); const dd = Math.hypot(sx-C, sy-C);
     if (dd > R0) { if (ic !== "🎄" && ic !== "🧒") continue; sx = C + (sx-C)/dd*R0; sy = C + (sy-C)/dd*R0; }
     mctx.font = "26px serif"; mctx.textAlign = "center"; mctx.textBaseline = "middle"; mctx.fillStyle = ic === "🎄" ? "#d62828" : "#4da3ff";
@@ -2970,6 +2971,7 @@ function toggleDoor() {
   if (buildMode) return toast("たてるモードを やめてから はいってね");
   if (nearLairGate()) return lairDoor();   // 👾 てきの アジト
   { const rk = nearPad(); if (rk) return openRocket(rk); }   // 🚀
+  { const hg = nearHvGate(); if (hg) return hvGateGo(hg); }   // 😇
   const b = nearestBuild(P.x, P.z, b => INTERIOR[b.type]);
   if (!b || Math.hypot(b.x-P.x, b.z-P.z) > 5) {   // 🏫 がっこうにも E で はいれる
     let sc = null, sd = 11; for (const x of S.builds) if (x.type === "school") { const d = Math.hypot(x.x-P.x, x.z-P.z); if (d < sd) { sd = d; sc = x; } }
@@ -3476,6 +3478,7 @@ function rideHv(dt) {
     hvRide = null; cnt("hvride"); }
 }
 function goHeaven() {
+  hvFrom = null;
   closeMenu(); if (buildMode) setBuild(null); parkCar();
   if (inside) exitHouse();
   if (!hvBuilt) buildHeaven();
@@ -3496,7 +3499,15 @@ function exitHeaven() {
   hvCastle = false; hvHell = false; hvRide = null; setHellSky(false); inside = null; hvScene.remove(hero.g); scene.add(hero.g); hero.g.remove(hvHalo); hero.visible = true;
   colliders = outCols || []; outCols = null;
 }
-function leaveHeaven() { exitHeaven(); respawn(); save(); toast(`🌈 にじの はしを わたって ${HOMES[S.home].name}に かえってきた！`); }
+let hvFrom = null;   // 😇 くぐってきた もん（たおれて きた ときは null）
+function leaveHeaven() {
+  const g = hvFrom; hvFrom = null; exitHeaven(); respawn();
+  if (g && S.builds.includes(g)) {   // もんから きた ときは もんの まえに かえる
+    const o = hvGateFront(g); P.x = o.x; P.z = o.z; P.y = o.y + .3; P.face = 0; yaw = 0; placeFriendNear();
+    for (const a of animals) if (a.tamed) { a.x = P.x + (Math.random()-.5)*4; a.z = P.z + 2 + Math.random()*3; }
+    save(); return toast("🌈 にじの はしを わたって てんごくの もんの まえに かえってきた！"); }
+  save(); toast(`🌈 にじの はしを わたって ${HOMES[S.home].name}に かえってきた！`);
+}
 const nearAngel = () => { let best = null, bd = 2.8; for (const a of angels) { const d = Math.hypot(a.B.x-P.x, a.B.z-P.z); if (d < bd) { bd = d; best = a; } } return best; };
 const nearBridge = () => Math.hypot(P.x-HV_BRIDGE.x, P.z-HV_BRIDGE.z) < 5;
 const nearFount = () => Math.hypot(P.x-HV_FOUNT.x, P.z-HV_FOUNT.z) < 3.4;
@@ -4248,7 +4259,7 @@ function cmapPlaces() {   // ちずに だす ばしょ
   for (const b of S.builds) { const B = BUILDS[b.type]; if (!B) continue;
     if (b.type === "fountain" && b.label) out.push({ x:b.x, z:b.z, ic:b.label.split(" ")[0] || "⛲", n:b.label.replace(/^\S+\s/, "") });
     else if (b.type === "xtree" && b.label) out.push({ x:b.x, z:b.z, ic:"🎄", n:"サンタ村" });
-    else if (["store","school","post","pharmacy","hospital","dentist","cardealer","firestation","workshop","dept","airport","station","tnhi","rocket",...FUN_KEYS].includes(B.kind)) out.push({ x:b.x, z:b.z, ic:B.icon, n:b.type === "station" && b.stName ? `${b.stName}えき` : b.type === "airport" && b.aTown ? `${b.aTown}の ひこうじょう` : B.name }); }
+    else if (["store","school","post","pharmacy","hospital","dentist","cardealer","firestation","workshop","dept","airport","station","tnhi","rocket","hvgate",...FUN_KEYS].includes(B.kind)) out.push({ x:b.x, z:b.z, ic:B.icon, n:b.type === "station" && b.stName ? `${b.stName}えき` : b.type === "airport" && b.aTown ? `${b.aTown}の ひこうじょう` : B.name }); }
   if (S.fire) out.push({ x:S.fire.x, z:S.fire.z, ic:"🔥", n:"かじ" });
   if (S.lair) out.push({ x:S.lair.x, z:S.lair.z + LAIR_HW + 6, ic:"👾", n:"てきの アジト（きけん！）" });
   return out;
@@ -4906,6 +4917,7 @@ function update(dt) {
     { const fb = !h && facilityNear(); if (fb) h = fb.type === "rocket" ? "E：🚀 ロケットに のって つきへ いく" : `E：${BUILDS[fb.type].icon} ${BUILDS[fb.type].name}の なかに はいる`; }
     if (!h) h = isTouch ? (P.swim ? "🏊 およいでいる（⬆️ おしっぱなしで うく）" : "🕳️ ほる　🍓 たべる　🎒 もちもの") : (P.swim ? "🏊 およいでいる（スペースで うく）" : "2：じめんを ほる　3：たべる　4：もちもの");
     if (nearPad()) h = "E：🚀 ロケットに のって つきへ いく";
+    else if (nearHvGate()) h = `${isTouch ? "🚪" : "E"}：😇 てんごくの もんを くぐる（あるいて とおっても いけるよ）`;
     $("#hint").innerHTML = h;
   }
 
@@ -5123,6 +5135,7 @@ function startGame() {
   buildTerrain();
   bulkPlace = true; for (const b of S.builds) placeBuild(b); bulkPlace = false; rebuildColliders();
   if (!S.roadV) makeRoads();
+  if ((S.hvGateV||0) < 3) { const n = addHvGate(); if (n) setTimeout(() => toast("😇 いえの ちかくに「てんごくの もん」が できたよ！ くぐると てんごくへ いける。ちずの 😇を みてね"), 8500); }   // どうろが きまってから おく
   buildRoads(); if ((S.lairV||0) < 3) addLair(); genObjects(); buildDock(); worldExtrasStart();
   for (const d of S.drops) spawnDrop(d.k, d.n, d.x, d.z, false);
   initCars(); showFire(); seasonFxKey = null;
@@ -5265,7 +5278,7 @@ function helpHTML() {
       🗑️せかいは 「せかいを えらぶ」の 🗑️けす で けせるよ</div>
     <div class="helpsec"><b>🆕 あたらしい こと</b><br>📮ゆうびんきょく：てがみを だすと おへんじが くる　🏥くすり・かじや：くすりを もらう・つくる<br>🤒びょうき・🤕けが：🛏️ベッドで ねるか くすり（3）で なおる　📱スマホ：おみせで かう・クラフトで つくる（P）<br>🎅サンタは ごご4じ〜あさ6じに せかいの こどもに 🎁を とどける　😇てんごくの 🏰おしろに はいれる</div>
     <div class="helpsec"><b>🎅 サンタ・🎄サンタ村</b><br>しょくぎょうで 🎅サンタを えらぶと うまれた ときから サンタさん！ そらで なんども ジャンプすると とべるよ<br>🎁プレゼントを もって むらの ひとに はなすと わたせる（🪙コイン。サンタは 2ばい）<br>ちずの 🎄が サンタ村（ひがしの ゆきの ほう）。🧸おもちゃこうぼうで 🎁が つくれる・サンタさんも いるよ</div>
-    <div class="helpsec"><b>😇 てんごく</b><br>たおれた ときに「てんごくに いく」か「この せかいで また あそぶ」を えらべる。てんごくは なんでも ある さいこうの ところ：🏪なんでも おみせ（ぜんぶ ただ）・🍰ごちそう・💎たからの やま・🎠メリーゴーランド・⛲ひかりの いずみ・😇てんし。もらった ものは もって かえれるよ。🌈にじの はしで 1：もとの せかいに もどる</div>
+    <div class="helpsec"><b>😇 てんごく</b><br>いえの ちかくの「てんごくの もん」（ちずの 😇）を くぐると いつでも いける。たおれた ときも「てんごくに いく」か「この せかいで また あそぶ」を えらべる。てんごくは なんでも ある さいこうの ところ：🏪なんでも おみせ（ぜんぶ ただ）・🍰ごちそう・💎たからの やま・🎠メリーゴーランド・⛲ひかりの いずみ・😇てんし。もらった ものは もって かえれるよ。🌈にじの はしで 1：もとの せかいに もどる</div>
     <div class="helpsec"><b>🏰 おやしき</b><br>おやしきは ひろい 3かいだて＋おくじょう！ なかの ひだりおくの 🛗エレベーター、みぎおくの 🪜かいだんで 1（✊）：2かい（しんしつ）・3かい（あそびべや）・🌤️おくじょうへ</div>
     <div class="helpsec"><b>🚽🛁 いえの なか</b><br>E で いえに はいって、🚽トイレや 🛁おふろの まえで 1（✊）<br>🍳だいどころ（キッチン）で りょうり・🧊れいぞうこ（1日1かい）・📝テーブル（つくえ）で しゅくだい</div>
     <div class="helpsec"><b>🚗 じどうしゃ</b><br>🚙くるまやさんで かう（🪙）か つくる（ざいりょう）。くるまの ちかくで 1（✊）：のる・おりる<br>${isTouch ? "スティック：すすむ・まがる　⬆️：クラクション（おしっぱなしで ブレーキ・🚁は のぼる）　🏃：はやく　👀：くるまの なかから みる　🗺️：ちずを おすと じどう うんてん" : "W/S：すすむ・バック　A/D：まがる　スペース：ブレーキ・クラクション　V（👀）：くるまの なかから みる　🗺️：ちずを クリックで じどう うんてん"}</div>
@@ -6292,7 +6305,7 @@ function worldExtrasStart() {
   DF = null; calcTownZones(); buildFences(); showDragon(); buildLair(); buildRails(); buildSea(); spawnTnhi();
 }
 function worldExtrasTick(dt, light) {
-  townNight(dt, light); dragonTick(dt); lairTick(dt); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
+  townNight(dt, light); dragonTick(dt); lairTick(dt); hvGateTick(); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
   if (S.lair) { const L = S.lair, M = LAIR_HW - 1.6;   // 👾 アジトの てきは アジトの なかだけ
     for (const e of enemies) if (e.lair) { e.x = clamp(e.x, L.x - M, L.x + M); e.z = clamp(e.z, L.z - M, L.z + M); }
     if (!inside && inLairBox(P.x, P.z)) { hemi.intensity *= .4; sun.intensity *= .3; scene.fog.color.lerp(new THREE.Color(0x1a0f2a), .5); } }
@@ -7195,11 +7208,15 @@ function addRocket() {
   if (!p || !putBuild("rocket", p.x, p.z)) return 0;   // おけなかったら つぎに ひらいた ときに また さがす
   S.rocketV = 1; return 1;
 }
-function rocketSpot() {   // うまれた ばしょに いちばん ちかい あきち（どうろ・せんろ・アジトを よける）
+const segDist = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax)*dx + (z - az)*dz) / (dx*dx + dz*dz || 1), 0, 1); return Math.hypot(x - ax - dx*t, z - az - dz*t); };
+function roadLines() {   // どうろ と せんろ（よける はば つき）
   const st = S.builds.filter(b => b.type === "station"), lines = (S.roads || []).map(r => [r, 8]);
   if (st.length > 1) { const cx = st.reduce((a, b) => a + b.x, 0) / st.length, cz = st.reduce((a, b) => a + b.z, 0) / st.length;
     st.sort((a, b) => Math.atan2(a.z - cz, a.x - cx) - Math.atan2(b.z - cz, b.x - cx)); lines.push([[...st, st[0]].map(b => [b.x, b.z - 11]), 13]); }
-  const seg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax)*dx + (z - az)*dz) / (dx*dx + dz*dz || 1), 0, 1); return Math.hypot(x - ax - dx*t, z - az - dz*t); };
+  return lines;
+}
+function rocketSpot() {   // うまれた ばしょに いちばん ちかい あきち（どうろ・せんろ・アジトを よける）
+  const lines = roadLines();
   for (const [flat, fr] of [[.7, 8], [1.2, 8], [2, 8], [4, 8]]) for (let r = 32; r < 380; r += 4) for (let k = 0, n = Math.ceil(r*6.283/6); k < n; k++) {
     const x = Math.round((S.spawn.x + Math.cos(k/n*6.283)*r)/2)*2, z = Math.round((S.spawn.z + Math.sin(k/n*6.283)*r)/2)*2;
     if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20) continue;
@@ -7207,7 +7224,7 @@ function rocketSpot() {   // うまれた ばしょに いちばん ちかい �
     if (lo < 1.3 || hi - lo > flat) continue;
     if (S.builds.some(b => Math.hypot(b.x - x, b.z - z) < (BUILDS[b.type]?.clear || 2) + fr)) continue;
     if (S.lair && Math.abs(x - S.lair.x) < LAIR_HW + 12 && Math.abs(z - S.lair.z) < LAIR_HW + 16) continue;
-    if (lines.some(([L, d]) => L.some((q, i) => i && seg(x, z, L[i-1], q) < d))) continue;
+    if (lines.some(([L, d]) => L.some((q, i) => i && segDist(x, z, L[i-1], q) < d))) continue;
     return { x, z };
   }
   return null;
@@ -7246,6 +7263,71 @@ function openRocket(b) {
     <div class="opts"><button class="opt" data-go style="text-align:center"><span class="ic">🚀</span><b>つきへ しゅっぱつ！</b></button></div>
     <p style="text-align:center;margin-top:14px"><button data-close>やめる</button></p>`, "rocket");
   screen.querySelector("[data-go]").onclick = () => rocketGo(b); screen.querySelector("[data-close]").onclick = closeMenu;
+}
+// ====== 😇 てんごくの もん（いえの ちかく。くぐると てんごくへ いける） ======
+Object.assign(BUILDS, { hvgate:{ kind:"hvgate", name:"てんごくの もん", icon:"😇", cost:{}, fixed:true, dist:10, clear:4, desc:"くぐると 😇てんごくへ いける" } });
+Object.assign(ITEMS, { hvgate:["😇","てんごくの もん（たてもの）"] });
+function addHvGate() {
+  initNoise(S.seed);
+  const old = S.builds.find(b => b.type === "hvgate"), rest = S.builds.filter(b => b !== old), p = hvGateSpot(rest, colliders.filter(c => !old?.cols?.includes(c)));
+  if (!p) return 0;   // おけなかったら（まえの もんは そのまま）つぎに ひらいた ときに また さがす
+  if (old?.group) scene.remove(old.group);
+  S.builds = rest; const b = { type:"hvgate", x:p.x, z:p.z, rot:0 }; S.builds.push(b); placeBuild(b); clearHvGateCars(b);
+  S.hvGateV = 3; return 1;
+}
+function clearHvGateCars(g) {   // もんの まえに とめてある のりものを、いちばん ちかい あきちへ うごかす
+  const cars = (S.cars || []).filter(d => !CARS[d.kind]?.boat), near = (d, x, z, n) => Math.hypot(d.x - x, d.z - z) < n;
+  for (const d of cars) { if (!near(d, g.x, g.z + 1, 7)) continue;
+    find: for (let r = 3; r < 60; r += 2) for (let k = 0; k < 24; k++) { const a = k/24*6.283, x = d.x + Math.cos(a)*r, z = d.z + Math.sin(a)*r;
+      if (Math.hypot(x - g.x, z - g.z - 1) < 8.5 || Math.hypot(x - S.spawn.x, z - S.spawn.z) < 4 || baseH(x, z) < .6) continue;
+      if (colliders.some(c => c.maxX > x - 3.5 && c.minX < x + 3.5 && c.maxZ > z - 3.5 && c.minZ < z + 3.5) || cars.some(o => o !== d && near(o, x, z, 6))) continue;
+      d.x = x; d.z = z; break find; } }
+}
+function hvGateSpot(builds, cols) {   // じぶんの いえ（なければ おかあさんの いえ・うまれた ばしょ）に いちばん ちかい あきち
+  const home = builds.find(b => b.mine) || momHome() || S.spawn, lines = roadLines();
+  for (const flat of [1.5, 3]) for (let r = 6; r < 120; r += 1) for (let k = 0, n = Math.ceil(r*6.283/3); k < n; k++) {
+    const a = Math.PI/2 + (k % 2 ? -1 : 1)*Math.ceil(k/2)/n*6.283;   // いえの まえ（＋z）から さがす
+    const x = Math.round((home.x + Math.cos(a)*r)/2)*2, z = Math.round((home.z + Math.sin(a)*r)/2)*2;
+    if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || Math.hypot(x - S.spawn.x, z - S.spawn.z) < 6) continue;
+    let lo = 1e9, hi = -1e9; for (let i = -2; i <= 2; i++) for (let j = -1; j <= 2; j++) { const h = baseH(x + i*2, z + j*2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (lo < .4 || hi - lo > flat) continue;   // すなはまは いい・うみの 中は だめ
+    if (cols.some(c => c.maxX > x - 3.8 && c.minX < x + 3.8 && c.maxZ > z - 2 && c.minZ < z + 5.5)) continue;   // もんと、その まえに かべが ない
+    if (builds.some(b => Math.hypot(b.x - x, b.z - z) < 4.5)) continue;
+    if (S.parent && Math.hypot(S.parent.x - x, S.parent.z - z) < 4) continue;
+    if (S.lair && Math.abs(x - S.lair.x) < LAIR_HW + 12 && Math.abs(z - S.lair.z) < LAIR_HW + 16) continue;
+    if (lines.some(([L, d]) => L.some((q, i) => i && segDist(x, z, L[i-1], q) < d - 2))) continue;
+    return { x, z };
+  }
+  return null;
+}
+function makeHvGate() {   // まえは ＋z
+  const g = new THREE.Group(), W = Lam(0xffffff), gold = BM.gold, cloud = cGeo("puff", () => new THREE.SphereGeometry(1, 10, 8));
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  for (const s of [-1, 1]) {
+    g.add(cyl(.55, 8, W, s*3, 2.4, 0), cyl(.75, .4, gold, s*3, 6.5, 0, false), cyl(.8, 1.9, gold, s*3, -.4, 0));   // はしら（したは じめんの なかまで）
+    for (const [x, z, k] of [[3.9, .5, .9], [4.6, -.3, .7], [3.4, 1.1, .6], [3.7, -1, .8]]) add(cloud, W, s*x, .2, z).scale.set(k*1.2, k*.7, k);   // くも
+    for (let i = 0; i < 4; i++) { const f = add(cloud, W, s*(4.3 + i*.55), 5.6 + i*.55, -.1); f.scale.set(1.25 - i*.12, .26, .16); f.rotation.z = s*(.45 + i*.14); }   // つばさ
+  }
+  add(new THREE.TorusGeometry(3, .32, 10, 32, Math.PI), gold, 0, 6.6, 0).castShadow = true;
+  const halo = add(new THREE.TorusGeometry(1.1, .13, 8, 32), BM.glow, 0, 11, 0); halo.rotation.x = Math.PI/2;
+  const lm = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent:true, opacity, side:THREE.DoubleSide, depthWrite:false });
+  const sh = new THREE.Shape(); sh.moveTo(-2.6, -.6); sh.lineTo(2.6, -.6); sh.lineTo(2.6, 6.6); sh.absarc(0, 6.6, 2.7, 0, Math.PI); sh.lineTo(-2.6, -.6);
+  const light = add(new THREE.ShapeGeometry(sh, 20), lm(0xfff3b8, .6), 0, 0, 0);   // ひかりの まく
+  add(new THREE.CylinderGeometry(1.1, 1.1, 60, 16, 1, true), lm(0xfff6c0, .16), 0, 41, 0);   // とおくから みえる ひかりの はしら
+  const lb = labelSprite("😇 てんごくの もん", "#fff3b0"); lb.scale.set(6, 1.5, 1); lb.position.set(0, 12.6, 0); g.add(lb);
+  g.userData.halo = halo; g.userData.light = light; g.scale.setScalar(.75); return g;
+}
+const hvGateFront = b => ({ x:b.x, y:groundAt(b.x, b.z + 4), z:b.z + 4 });
+const nearHvGate = () => { if (inside || driving) return null; const g = S.builds.find(b => b.type === "hvgate" && Math.abs(b.x - P.x) < 3.5 && Math.abs(b.z - P.z) < 4); if (!g) return null;
+  const h = nearestBuild(P.x, P.z, b => INTERIOR[b.type]); return h && Math.hypot(h.x - P.x, h.z - P.z) < 5 ? null : g; };   // いえの ドアの まえでは いえが さき
+function hvGateGo(b) {
+  goHeaven(); hvFrom = b; outsideSpot = { ...hvGateFront(b), face:0, yaw:0 }; save();   // とちゅうで とじても もんの まえから
+}
+function hvGateTick() {
+  if (inside) return; const b = S.builds.find(b => b.type === "hvgate"); if (!b?.group) return;
+  const t = performance.now()/1000, u = b.group.userData; u.halo.position.y = 11 + Math.sin(t*1.6)*.18; u.light.material.opacity = .55 + Math.sin(t*2.2)*.15;
+  if (running && !menuOpen && !driving && !buildMode && !trainRide && Math.abs(P.x - b.x) < 1.8 && Math.abs(P.z - b.z) < .7 && Math.abs(P.y - b.group.position.y) < 5)
+    setTimeout(() => { if (!inside && !menuOpen && running && S.builds.includes(b)) hvGateGo(b); });
 }
 // ---- とぶ ところ（up：つきへ／down：ちきゅうに もどる） ----
 const smoke = [];
