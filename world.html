@@ -705,6 +705,7 @@ function baseH(x,z) {
   let h = 2.5 + (fbm(x*.012, z*.012) - .5) * 11;
   h += smooth(-70,-210,z) * (6 + fbm(x*.025+50, z*.025, 5) * 46);   // 北の山
   h += smooth(110,220,x) * (3 + fbm(x*.03, z*.03+80) * 10);          // 東の雪の丘
+  if (h < 2) h = 2 - (2 - h)*.12;                                    // りくの なかに みずうみが できない ように、ひくい ところを もちあげる（いつも LAND_H より たかい）
   h -= smooth(120,215,z) * 16;                                       // 南の海
   h -= smooth(240,295,Math.hypot(x,z)) * 25;                         // 世界のはしは海
   const ih = islandH(x,z); return ih > h ? ih : h;                   // 🏝️ うみの むこうの しま
@@ -797,11 +798,26 @@ function terrainColor(x,z,h,dug) {
   if (h > 9 && h < 17) { const t = smooth(9, 17, h); c = [c[0]*(1-t) + COL.rock[0]*t, c[1]*(1-t) + COL.rock[1]*t, c[2]*(1-t) + COL.rock[2]*t]; }
   return [c[0]*v, c[1]*v, c[2]*v];
 }
+// 🏞️ うみと つながっていない 水（みずうみ・いけ）を さがして うめる
+function fillLakes(H) {
+  const N = NV*NV, sea = new Uint8Array(N), wet = i => H[i] < .2, q = [];
+  const around = (i, cb) => { const ix = i % NV; if (i >= NV) cb(i - NV); if (i < N - NV) cb(i + NV); if (ix) cb(i - 1); if (ix < NV-1) cb(i + 1); };
+  for (let k = 0; k < NV; k++) for (const i of [k, N - NV + k, k*NV, k*NV + NV-1]) if (wet(i) && !sea[i]) { sea[i] = 1; q.push(i); }
+  while (q.length) around(q.pop(), j => { if (!sea[j] && wet(j)) { sea[j] = 1; q.push(j); } });
+  let ring = []; const seen = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (wet(i) && !sea[i]) { seen[i] = 1; ring.push(i); }
+  for (let step = 0; step < 5 && ring.length; step++) {   // 水の ばしょと、その まわりの ひくい きしを たいらに
+    const next = []; for (const i of ring) { H[i] = Math.max(H[i], LAND_H + .3); around(i, j => { if (!seen[j] && !sea[j] && H[j] < LAND_H + .3) { seen[j] = 1; next.push(j); } }); }
+    ring = next;
+  }
+}
 function buildTerrain() {
   const pos = new Float32Array(NV*NV*3), col = new Float32Array(NV*NV*3);
+  for (let iz=0; iz<NV; iz++) for (let ix=0; ix<NV; ix++) origH[iz*NV+ix] = baseH(-HALF + ix*STEP, -HALF + iz*STEP);
+  fillLakes(origH);
   for (let iz=0; iz<NV; iz++) for (let ix=0; ix<NV; ix++) {
     const i = iz*NV+ix, x = -HALF + ix*STEP, z = -HALF + iz*STEP;
-    const b0 = baseH(x,z), d = S.digs[i] || 0, h = b0 + d; hs[i] = h; origH[i] = b0;
+    const b0 = origH[i], d = S.digs[i] || 0, h = b0 + d; hs[i] = h;
     pos[i*3] = x; pos[i*3+1] = h; pos[i*3+2] = z;
     const c = terrainColor(x,z,h, d !== 0); col.set(c, i*3);
   }
@@ -4790,6 +4806,7 @@ const roofHint = pk => nearRoof(ROOF_SP.pool, 3) ? `${pk}：🏊 プールで �
 const DAY_LEN = 180; // おなか・ねむけ・はたけ は 3ぷんで 1日ぶん（そらと 日づけは げんじつの じかん）
 const skyTop = new THREE.Color(0x2f7fd6), skyDay = new THREE.Color(0xa6dcff), skyNight = new THREE.Color(0x0b1230), skyDusk = new THREE.Color(0xff9a6b), tmpC = new THREE.Color();
 let spawnT = 0, regenT = 0; const camRay = new THREE.Raycaster();
+const CAM_WALLS = new Set(["house","store","school","post","pharmacy","hospital","dentist","cardealer","firestation","dept"]);   // カメラが なかに めりこまない ように する たてもの
 function respawn() {
   parkCar();
   if (inside === HEAVEN) exitHeaven(); else if (inside) exitHouse();
@@ -4881,7 +4898,7 @@ function update(dt) {
   } else { // たてものに カメラが めりこまないように ちかづける
     const dir = new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
     camRay.set(tgt, dir); camRay.far = cd; camRay.camera = camera;
-    const near = S.builds.filter(b => b.group && BUILDS[b.type]?.kind === "house" && Math.hypot(b.x-P.x, b.z-P.z) < cd + 14).map(b => b.group);
+    const near = S.builds.filter(b => b.group && CAM_WALLS.has(BUILDS[b.type]?.kind) && Math.hypot(b.x-P.x, b.z-P.z) < cd + 14).map(b => b.group);
     if (near.length) { const hit = camRay.intersectObjects(near, true).find(h => h.object.isMesh); if (hit) cd = Math.max(.7, hit.distance - .3); }
   const cx = tgt.x + Math.sin(yaw)*Math.cos(pitch)*cd, cz = tgt.z + Math.cos(yaw)*Math.cos(pitch)*cd;
   let cy = tgt.y + Math.sin(pitch)*cd; cy = Math.max(cy, groundAt(cx,cz) + .6, .4);
@@ -5008,7 +5025,8 @@ const ISLE = { x:-40, z:430, r:200, sx:1.6, name:"🏝️ みなみの しま" }
 const isleD = (x, z) => Math.hypot((x - ISLE.x) / ISLE.sx, z - ISLE.z);   // しまの まんなかからの きょり（だえんを まるに なおす）
 function islandH(x, z) {
   const d = isleD(x, z); if (d > ISLE.r + 10) return -20;
-  return -14 + smooth(ISLE.r + 6, ISLE.r*.84, d) * (16 + (fbm(x*.03 + 7, z*.03 + 3, 3) - .5)*8) + smooth(ISLE.r*.45, 0, d)*5;
+  const n = (fbm(x*.03 + 7, z*.03 + 3, 3) - .5)*8;   // でこぼこ。ひくい ほうは ちいさくして、しまの なかに 水が たまらない ように する（いつも LAND_H より たかい）
+  return -14 + smooth(ISLE.r + 6, ISLE.r*.84, d) * (16 + (n < 0 ? n*.1 : n)) + smooth(ISLE.r*.45, 0, d)*5;
 }
 function buildIsland() {   // しまの じめん（せかいの マスの そと）
   const R = ISLE.r + 12, seg = 170, geo = new THREE.PlaneGeometry(R*2*ISLE.sx, R*2, Math.round(seg*ISLE.sx), seg); geo.rotateX(-Math.PI/2); geo.translate(ISLE.x, 0, ISLE.z);
@@ -5072,6 +5090,13 @@ function addPort() {
   for (const dx of [-5, 5]) S.cars.push({ kind:"ship", x:sea.x + dx, z:sea.z, rot:0, port:true });
   putBuild("fountain", shore.x, shore.z - 8, { label:"⚓ みなと" });
   S.portV = 1;
+}
+function fixPort() {   // りくの かたちが かわって ふねや さんばしが りくに のってしまったら、うみへ うごかす
+  const deep = (x, z) => [[0, 0], [7, 0], [-7, 0], [0, 5], [0, -5]].every(([i, j]) => origAt(x + i, z + j) < -1.5), p = S.port;
+  if (p && !deep(p.wx, p.wz)) for (let z = p.sz, shore = p.sz; z < p.sz + 160; z += 2) {
+    if (origAt(p.sx, z) > LAND_H) shore = z; else if (deep(p.sx, z)) { p.sz = shore; p.wx = p.sx; p.wz = z + 2; break; } }
+  for (const d of S.cars || []) { if (!CARS[d.kind]?.boat || origAt(d.x, d.z) < -1) continue;
+    find: for (let r = 4; r < 300; r += 4) for (let k = 0; k < 24; k++) { const a = k/24*6.283, x = d.x + Math.sin(a)*r, z = d.z + Math.cos(a)*r; if (deep(x, z)) { d.x = x; d.z = z; break find; } } }
 }
 function buildDock() {   // さんばし（りくから ふねまで）
   const p = S.port; if (!p) return;
@@ -5197,7 +5222,7 @@ function startGame() {
   bulkPlace = true; for (const b of S.builds) placeBuild(b); bulkPlace = false; rebuildColliders();
   if (!S.roadV) makeRoads();
   if ((S.hvGateV||0) < 3) { const n = addHvGate(); if (n) setTimeout(() => toast("😇 いえの ちかくに「てんごくの もん」が できたよ！ くぐると てんごくへ いける。ちずの 😇を みてね"), 8500); }   // どうろが きまってから おく
-  buildRoads(); if ((S.lairV||0) < 3) addLair(); genObjects(); buildDock(); worldExtrasStart();
+  buildRoads(); if ((S.lairV||0) < 3) addLair(); genObjects(); fixPort(); buildDock(); worldExtrasStart();
   for (const d of S.drops) spawnDrop(d.k, d.n, d.x, d.z, false);
   initCars(); showFire(); seasonFxKey = null;
   setTimeout(() => { const se = SEASONS[seasonNow()]; toast(`${se.ic} いまは ${se.n}！ ${{ haru:"さくらが まっているよ", natsu:"よるは ほたるが ひかるよ", aki:"もみじが まっかだよ", fuyu:"ゆきが ふっているよ" }[seasonNow()]}`); }, 4500);
@@ -6808,7 +6833,7 @@ function buildSea() {
   const r = rng(S.seed * 31 + 9);
   const spot = () => { for (let k = 0; k < 80; k++) { const a = r() * 6.283, d = 190 + r() * 580, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) > WORLD_R - 30) continue;
-      if ([[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]].every(([i, j]) => baseH(x + i, z + j) < -3.5)) return { x, z }; } return null; };
+      if ([[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]].every(([i, j]) => origAt(x + i, z + j) < -3.5)) return { x, z }; } return null; };
   for (const [kind, n] of Object.entries(SEA_N)) for (let i = 0; i < n; i++) {
     const c = spot(); if (!c) continue; const g = makeSeaMesh(kind); g.visible = false; scene.add(g);
     const sp = { fish:3, shark:4.5, whale:2.2, orca:6 }[kind], rad = 8 + r() * (kind === "whale" ? 40 : 26);
@@ -6826,7 +6851,7 @@ function seaTick(dt) {
     const pd = Math.hypot(P.x - f.x, P.z - f.z);
     if (f.kind === "shark" && swim && pd < 22) {   // 🦈 およいでいる ひとを おいかける（ゆっくり）
       f.chase = true; const dx = P.x - f.x, dz = P.z - f.z; x = f.x + dx / pd * 3.4 * dt; z = f.z + dz / pd * 3.4 * dt; ang = Math.atan2(dx, dz);
-      if (baseH(x, z) > -1.5) { x = f.x; z = f.z; }
+      if (origAt(x, z) > -1.5) { x = f.x; z = f.z; }
       if (pd < 3 && f.cd <= 0) { f.cd = 3; const dm = 6; S.hp -= dm; P.hurtT = 6; $("#hurt").style.opacity = 1; setTimeout(() => $("#hurt").style.opacity = 0, 250);
         if (sharkMsgT <= 0) { sharkMsgT = 4; toast(`🦈 サメに かまれた！ ❤️-${dm}　いそいで りくへ あがろう！`); }
         if (S.hp <= 0) { S.hp = 0; return deathChoice("🦈 サメに やられてしまった…", `${esc(S.name)} は うみで サメに やられてしまった。`, "うみの ふかい ところは サメが いるよ。ふねで いこう！"); } }
@@ -6834,7 +6859,7 @@ function seaTick(dt) {
       if (f.chase) { f.chase = false; f.cx = f.x - Math.cos(f.a) * f.rad; f.cz = f.z - Math.sin(f.a) * f.rad; }
       f.a += f.dir * f.sp / f.rad * dt;
       x = f.cx + Math.cos(f.a) * f.rad; z = f.cz + Math.sin(f.a) * f.rad;
-      if (baseH(x, z) > -2) { f.dir *= -1; f.a += f.dir * f.sp / f.rad * dt * 2; x = f.x; z = f.z; }
+      if (origAt(x, z) > -2) { f.dir *= -1; f.a += f.dir * f.sp / f.rad * dt * 2; x = f.x; z = f.z; }
       ang = Math.atan2(-Math.sin(f.a) * f.dir, Math.cos(f.a) * f.dir);
     }
     f.x = x; f.z = z;
