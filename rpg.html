@@ -27,6 +27,7 @@
   .choice .ic { font-size:30px; width:40px; text-align:center; }
   .choice b { color:var(--accent); } .choice small { display:block; opacity:.8; margin-top:2px; }
   .btn { font:inherit; font-weight:bold; font-size:17px; padding:12px 30px; border-radius:10px; border:3px solid var(--line); background:#3a3358; color:var(--accent); cursor:pointer; }
+  .btn.sub { font-size:14px; padding:10px 18px; border-width:2px; background:#2a2440; color:var(--line); } .btn.sub.sure { background:#a8322f; color:#fff; }
   #joy { position:fixed; width:120px; height:120px; border-radius:50%; border:3px solid rgba(255,255,255,.35); display:none; pointer-events:none; transform:translate(-50%,-50%); }
   #joy i { position:absolute; left:50%; top:50%; width:50px; height:50px; margin:-25px 0 0 -25px; border-radius:50%; background:rgba(255,255,255,.4); }
   #pausebtn { position:fixed; right:16px; top:52px; font-size:14px; padding:6px 12px; border-radius:8px; border:2px solid var(--line); background:var(--panel); color:var(--line); }
@@ -49,11 +50,12 @@
        <b style="color:#ffd34d">5:00 に あらわれる ボスを たおせば クリア！</b></p>
     <p style="font-size:12px">PC：矢印キー / WASD 　スマホ：画面をドラッグ</p>
     <button class="btn" id="startBtn">はじめる</button>
+    <p style="margin:14px 0 0"><button class="btn sub" data-home>🌈 ルミテリアに もどる</button></p>
   </div>
 </div>
-<div class="overlay" id="levelup"><div class="card"><h2>レベルアップ！</h2><p>ひとつ えらんでね（1〜3キーでも OK）</p><div id="choices"></div></div></div>
-<div class="overlay" id="pause"><div class="card"><h2>ポーズ中</h2><p id="pauseInfo"></p><button class="btn" id="resumeBtn">つづける</button></div></div>
-<div class="overlay" id="end"><div class="card"><h2 id="endTitle"></h2><p id="endText"></p><button class="btn" id="retryBtn">もういちど</button></div></div>
+<div class="overlay" id="levelup"><div class="card"><h2>レベルアップ！</h2><p>ひとつ えらんでね（1〜3キーでも OK）</p><div id="choices"></div><p style="margin:12px 0 0"><button class="btn sub" data-quit>🚪 とちゅうで おわる</button></p></div></div>
+<div class="overlay" id="pause"><div class="card"><h2>ポーズ中</h2><p id="pauseInfo"></p><button class="btn" id="resumeBtn">つづける</button><p style="margin:14px 0 0"><button class="btn sub" data-quit>🚪 とちゅうで おわる</button></p></div></div>
+<div class="overlay" id="end"><div class="card"><h2 id="endTitle"></h2><p id="endText"></p><button class="btn" id="retryBtn">もういちど</button><p style="margin:14px 0 0"><button class="btn sub" id="titleBtn">🏠 タイトルへ</button></p><p style="margin:14px 0 0"><button class="btn sub" data-home>🌈 ルミテリアに もどる</button></p></div></div>
 
 <script>
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -395,6 +397,13 @@ function frame(now) {
 $("startBtn").onclick = () => { $("title").style.display = "none"; newGame(); last = performance.now(); };
 $("retryBtn").onclick = () => { $("end").style.display = "none"; newGame(); last = performance.now(); };
 $("resumeBtn").onclick = togglePause;
+// 🚪 とちゅうで おわる（まちがえて おしても だいじょうぶな ように 2かい おす）
+const QUIT = "🚪 とちゅうで おわる";
+document.querySelectorAll("[data-quit]").forEach(b => { let t = 0; const off = () => { clearTimeout(t); t = 0; b.textContent = QUIT; b.classList.remove("sure"); };
+  b.onclick = () => { b.blur(); if (!t) { b.textContent = "ほんとうに おわる？ もういちど おしてね"; b.classList.add("sure"); t = setTimeout(off, 4000); return; }
+    off(); $("pause").style.display = $("levelup").style.display = "none"; G.paused = false; G.p.pend = 0; finish("おつかれさま！", stats()); }; });
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { location.href = "world.html"; });
+$("titleBtn").onclick = () => { $("end").style.display = "none"; newGame(); G.running = false; $("title").style.display = "flex"; };
 $("pausebtn").onclick = togglePause;
 newGame(); G.running = false; // タイトル画面の背景用
 requestAnimationFrame(frame);
