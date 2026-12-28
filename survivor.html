@@ -236,7 +236,7 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
   <a class="btn sub" href="world.html">← ルミテリアに もどる</a>
 </div></div>
 
-<script>function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const a=Math.abs(n);if(a<1000)return String(n);if(a>=1e18)return (n<0?"-":"")+String(a/1000).replace(/e.*/,"").replace(".","").slice(0,10)+"…K";const k=n/1000;return (a<10000?(Math.round(k*10)/10):Math.round(k)).toLocaleString()+"K";}
+<script>function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const s=n<0?"-":"",a=Math.abs(n);if(a<1e4)return s+(Math.round(a*10)/10).toLocaleString();if(a>=1e72)return s+yen(a/1e68)+"無量大数";const U=["","万","億","兆","京","垓","秭","穣","溝","澗","正","載","極","恒河沙","阿僧祇","那由他","不可思議","無量大数"];let i=0,x=a;while(x>=1e4&&i<U.length-1){x/=1e4;i++}x=x<10?Math.floor(x*100+1e-6)/100:x<100?Math.floor(x*10+1e-6)/10:Math.floor(x+1e-9);return s+x.toLocaleString()+U[i];}
 
 (()=>{
 'use strict';
@@ -591,6 +591,41 @@ const ALLY={
  healer:{name:'ハナ',ico:'💚',job:'そうりょ',hp:65,dmg:6,cd:1.3,rng:200,kind:'heal',cost:600,good:'じぶんと なかまの HPを かいふく する'}
 };
 const PARTY_MAX=3,upCost=(lv,n=1)=>80*(n*lv+n*(n-1)/2);   // なかまの レベルは むせいげん
+/* 💥 なかまの ひっさつわざ（Lv10・50・100 で おぼえる。おぼえた わざを じゅんばんに だす） */
+const ULT_LV=[10,50,100],ULT_CD=9;
+const ULT={
+ sword:[['🌀','かいてん ぎり','まわりの てきを ぜんぶ きる'],['🌊','だいち ざん','まっすぐ すすむ おおきな ざんげき'],['🌠','りゅうせい けん','そらから けんが 8ほん ふる']],
+ archer:[['🏹','あめあられ','おうぎの かたちに 11ほん うつ'],['🎯','ロックオン','つよい てきを 6たい ねらいうち'],['🌈','にじの や','ぜんぶを つらぬく ひかりの や']],
+ mage:[['❄️','こおりの せかい','がめんの てきを こおらせる'],['⚡','いかずち','かみなりが 10かい おちる'],['☄️','メテオ','とくだいの いんせきが おちる']],
+ healer:[['💖','いやしの はな','HPを たくさん かいふく'],['🌸','はなふぶき','はなの かぜで てきを ふきとばす'],['👼','てんしの うた','たおれた なかまも ふっかつ＋すこし むてき']]};
+const ultN=lv=>ULT_LV.filter(l=>lv>=l).length;
+function allyUlt(a,tg){
+  const g=G,p=g.p,n=ultN(botLv(a.id));if(!n||!tg)return false;
+  const i=(a.ui=((a.ui==null?-1:a.ui)+1)%n),U=ULT[a.id][i],raw=a.dmg/g.atk,col={sword:'#ffb0b0',archer:'#a8ffd0',mage:'#c9a8ff',healer:'#ffc0e0'}[a.id];
+  const an=Math.atan2(tg.y-a.y,tg.x-a.x),cs=Math.cos(an),sn=Math.sin(an);
+  const heal=q=>{const h=Math.round(p.mh*q+a.dmg);if(!p.down){p.hp=Math.min(p.mh,p.hp+h);text(p.x,p.y-42,'+'+h,'#7dff9a',18)}for(const b of g.allies)if(b.down<=0)b.hp=Math.min(b.mh,b.hp+b.mh*q)};
+  const beam=(len,w,m,c)=>{for(const e of queryE(a.x+cs*len/2,a.y+sn*len/2,len/2+w).slice()){const dx=e.x-a.x,dy=e.y-a.y,f=dx*cs+dy*sn;if(f>-e.r&&f<len&&Math.abs(-dx*sn+dy*cs)<w+e.r)hurt(e,raw*m,220,cs,sn,col)}FX.push({k:'beam',x1:a.x,y1:a.y,x2:a.x+cs*len,y2:a.y+sn*len,w,t:0,life:.45,c})};
+  text(a.x,a.y-52,U[0]+' '+U[1]+'！',col,20,1);glowRing(a.x,a.y,60,col,.4);shake(1.5);
+  if(a.id==='sword'){
+    if(i===0){areaHit(a.x,a.y,130,raw*4,260,col);for(let k=0;k<4;k++)FX.push({k:'slash',x:a.x,y:a.y,a:k*1.57,t:0,life:.35,r:130});glowRing(a.x,a.y,130,col,.35)}
+    else if(i===1)beam(460,34,7,'rgba(120,190,255,.6)');
+    else{const v=viewE();for(let k=0;k<8;k++){const e=v.length?v[irnd(0,v.length-1)]:tg;explode(e.x,e.y,75,raw*5,'#ffd34d');FX.push({k:'beam',x1:e.x-50,y1:e.y-260,x2:e.x,y2:e.y,w:9,t:0,life:.4,c:'rgba(255,220,120,.7)'})}}
+  }else if(a.id==='archer'){
+    if(i===0)for(let k=-5;k<=5;k++){const q=an+k*.11;P.push({k:'arrow',x:a.x,y:a.y,vx:Math.cos(q)*640,vy:Math.sin(q)*640,a:q,life:1.2,dmg:raw*2,pr:3,hit:[],rad:0})}
+    else if(i===1){for(const e of viewE().sort((x,y)=>y.hp-x.hp).slice(0,6)){FX.push({k:'beam',x1:a.x,y1:a.y,x2:e.x,y2:e.y,w:5,t:0,life:.3,c:'rgba(120,255,190,.6)'});glowRing(e.x,e.y,e.r+20,col,.4);hurt(e,raw*8,150,cs,sn,col)}}
+    else['rgba(255,90,90,.5)','rgba(255,220,80,.5)','rgba(90,220,255,.5)'].forEach((c,k)=>{beam(720,46-k*12,5,c)});
+  }else if(a.id==='mage'){
+    if(i===0){for(const e of viewE()){hurt(e,raw*2,0,0,0,'#9fe8ff',true);if(!e.dead)e.frz=Math.max(e.frz||0,e.boss?1:2.5)}glowRing(p.x,p.y,380,'#9fe8ff',.6);g.fl=Math.max(g.fl,.2)}
+    else if(i===1){const v=viewE();for(let k=0;k<10&&v.length;k++){const e=v[irnd(0,v.length-1)];FX.push({k:'bolt',pts:zig(e.x+rnd(-20,20),e.y-320,e.x,e.y,9,16),t:0,life:.3});areaHit(e.x,e.y,45,raw*4,80,'#ffe94a')}}
+    else{explode(tg.x,tg.y,210,raw*11,'#ff8a3d');glowRing(tg.x,tg.y,260,'#ffd34d',.6);shake(5);g.fl=Math.max(g.fl,.25)}
+  }else{
+    if(i===0){heal(.2);part(p.x,p.y,24,'#ff9ed0',180,.8,5);glowRing(p.x,p.y,120,col,.6,true)}
+    else if(i===1){areaHit(a.x,a.y,240,raw*7,420,col);heal(.08);for(let k=0;k<3;k++)glowRing(a.x,a.y,120+k*60,k%2?'#fff':col,.4+k*.1);part(a.x,a.y,40,'#ffb0d8',380,.8,5)}
+    else{for(const b of g.allies)if(b.down>0){b.down=0;b.hp=b.mh;text(b.x,b.y-30,'ふっかつ！','#7dff9a',16)}heal(.4);if(!p.down)p.inv=Math.max(p.inv,2);g.fl=Math.max(g.fl,.3);glowRing(p.x,p.y,300,'#fff6c8',.8,true)}
+  }
+  return true;
+}
+const ultHTML=(id,lv)=>`<div class="ds">💥 ひっさつわざ</div>${ULT[id].map((u,i)=>`<div class="ds" style="${lv>=ULT_LV[i]?'color:#ffe27a':'opacity:.6'}">${lv>=ULT_LV[i]?u[0]+' <b>'+u[1]+'</b>：'+u[2]:'🔒 Lv'+ULT_LV[i]+' で '+u[1]}</div>`).join('')}`;
 const allyName=k=>k==='me'?'じぶん':ALLY[k].job+'の '+ALLY[k].name;
 /* ---------- ストーリー ---------- */
 const SPK={mayor:{face:'👴',name:'ちょうちょうの ゴンゾウ'},me:{face:'🦸',name:'あなた'},kid:{face:'👧',name:'まちの こ ミナ'}};
@@ -693,7 +728,7 @@ function newG(mode,ch){
 function mkAlly(id,g){
   const A=ALLY[id],a=SV.allies[id],s=charStats(id),k=1+.15*(botLv(id)-1);
   const mh=Math.max(20,Math.round(A.hp*k+s.hp));
-  return{id,x:g.p.x+rnd(-50,50),y:g.p.y+rnd(-50,50),hp:mh,mh,dmg:A.dmg*k*(1+s.atk/100),cd:A.cd/Math.max(.5,1+s.skill/100),t:rnd(.2,.8),
+  return{id,x:g.p.x+rnd(-50,50),y:g.p.y+rnd(-50,50),hp:mh,mh,dmg:A.dmg*k*(1+s.atk/100),cd:A.cd/Math.max(.5,1+s.skill/100),t:rnd(.2,.8),ut:rnd(3,6),
     def:Math.min(.6,Math.max(-.3,s.def/100)),spd:175*Math.max(.5,1+s.spd/100),inv:0,down:0,fx:1,fy:0,moving:false};
 }
 G=newG();
@@ -1228,6 +1263,7 @@ function updAllies(dt){
     const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);
     a.moving=d>4;
     if(a.moving){const sp=Math.min(a.spd*(d>140?1.7:1),d/dt);a.wp=(a.wp||0)+sp*dt*.075;a.x+=dx/d*sp*dt;a.y+=dy/d*sp*dt;a.fx+=(dx/d-a.fx)*.2;a.fy+=(dy/d-a.fy)*.2;const fl=Math.hypot(a.fx,a.fy)||1;a.fx/=fl;a.fy/=fl}
+    a.ut-=dt;if(a.ut<=0&&!g.done)a.ut=allyUlt(a,nearest(a.x,a.y,360))?ULT_CD:.5;
     a.t-=dt;if(a.t>0)return;
     const raw=a.dmg/G.atk;
     if(A.kind==='heal'){
@@ -1698,12 +1734,12 @@ function openAlly(){
   for(const id in ALLY){const A=ALLY[id],a=SV.allies[id];
     if(!a){h+=`<div class="row"><div>${botCv(id,1)}</div><div class="gr"><b>${A.job}の ${A.name}</b><div class="ds">HP ${A.hp}・こうげき ${A.dmg}</div><div class="strong">💪 ${A.good}</div></div><button data-hire="${id}" ${cn<A.cost?'disabled':''}>🪙${yen(A.cost)} やとう</button></div>`;continue}
     const inP=SV.party.includes(id),lv=botLv(id),k=1+.15*(lv-1);
-    h+=`<div class="row ${inP?'on':''}"><div>${botCv(id,lv)}</div><div class="gr"><b>${A.ico} ${A.job}の ${A.name}　Lv ${yen(lv)}</b><div class="ds">HP ${yen(Math.round(A.hp*k))}・こうげき ${yen(Math.round(A.dmg*k))}（つぎの Lvで つよくなる）</div><div class="ds">🎨 ${botCol(id,lv)[0]} → つぎは ${botCol(id,lv+1)[0]}</div><div class="strong">💪 ${A.good}</div>
+    h+=`<div class="row ${inP?'on':''}"><div>${botCv(id,lv)}</div><div class="gr"><b>${A.ico} ${A.job}の ${A.name}　Lv ${yen(lv)}</b><div class="ds">HP ${yen(Math.round(A.hp*k))}・こうげき ${yen(Math.round(A.dmg*k))}（つぎの Lvで つよくなる）</div><div class="ds">🎨 ${botCol(id,lv)[0]} → つぎは ${botCol(id,lv+1)[0]}</div><div class="strong">💪 ${A.good}</div>${ultHTML(id,lv)}
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${[1,10,100].map(n=>`<button class="mini" data-up="${id}" data-n="${n}" ${cn<upCost(lv,n)?'disabled':''}>⬆️ +${n} 🪙${yen(upCost(lv,n))}</button>`).join('')}<button class="mini sub" data-party="${id}">${inP?'✅ いっしょに いく':'るすばん'}</button><button class="mini sub" data-eqa="${id}">🎽 そうび</button></div></div></div>`}
   menu(h+back());botIcons();
   on('[data-hire]',d=>{const A=ALLY[d.hire];if(loadMeta().coins<A.cost)return;saveCoins(-A.cost);SV.allies[d.hire]={lv:1};SV.eq[d.hire]={w:null,c:'normal'};
     if(SV.party.length<PARTY_MAX)SV.party.push(d.hire);addPXP(20);saveSV();toast2(`${A.ico} ${A.name}が なかまに なった！`);openAlly()});
-on('[data-up]',d=>{const a=SV.allies[d.up],lv=botLv(d.up),n=+d.n||1,c=upCost(lv,n);if(loadMeta().coins<c)return;const y=$('m-body').scrollTop;saveCoins(-c);a.lv=lv+n;addPXP(5);saveSV();openAlly();$('m-body').scrollTop=y;toast2(`🤖 ${ALLY[d.up].name}が Lv ${yen(a.lv)}に！<br>🎨 ${botCol(d.up,a.lv)[0]}に かわった！`)});
+on('[data-up]',d=>{const a=SV.allies[d.up],lv=botLv(d.up),n=+d.n||1,c=upCost(lv,n);if(loadMeta().coins<c)return;const y=$('m-body').scrollTop;saveCoins(-c);a.lv=lv+n;addPXP(5);saveSV();{const o=ultN(lv),nw=ultN(a.lv);if(nw>o)setTimeout(()=>toast2(`💥 ${ALLY[d.up].name}が ひっさつわざ「${ULT[d.up].slice(o,nw).map(u=>u[1]).join('」「')}」を おぼえた！`),900)}openAlly();$('m-body').scrollTop=y;toast2(`🤖 ${ALLY[d.up].name}が Lv ${yen(a.lv)}に！<br>🎨 ${botCol(d.up,a.lv)[0]}に かわった！`)});
   on('[data-party]',d=>{const i=SV.party.indexOf(d.party);if(i>=0)SV.party.splice(i,1);else if(SV.party.length<PARTY_MAX)SV.party.push(d.party);else toast2(`いっしょに いけるのは ${PARTY_MAX}にん まで`);saveSV();openAlly()});
   on('[data-eqa]',d=>{eqTab=d.eqa;openEquip()});
 }
@@ -1754,7 +1790,7 @@ function openHelp(){
   <p><b>⚔️ ノーマル</b>：10ぷん いきのこれたら クリア。</p>
   <p><b>🎽 そうび</b>：コスチュームと ぶきを つける。うえの タブで「じぶん」と「なかま」を きりかえ。パラメーターも みられる。</p>
   <p><b>🧰 たからばこ</b>：💰 小判で あける。ぶき（SSS〜Eランク）や めずらしい コスチュームが でる。</p>
-  <p><b>🤝 なかま</b>：🪙 コインで やとう・つよくする。いっしょに じどうで たたかう ロボ（${PARTY_MAX}にん まで）。レベルは むせいげんで、あがると いろが かわる。たおれても すこしで ふっかつ。</p>
+  <p><b>🤝 なかま</b>：🪙 コインで やとう・つよくする。いっしょに じどうで たたかう ロボ（${PARTY_MAX}にん まで）。レベルは むせいげんで、あがると いろが かわる。<b>Lv10・50・100</b> で 💥ひっさつわざを おぼえる。たおれても すこしで ふっかつ。</p>
   <p><b>👕 おみせ</b>：🪙 コインで コスチューム を かう。</p>
   <p><b>💎 ショップ</b>：スマホアプリばんの かきん。おうちの ひとと いっしょに。</p>
   <p><b>ランク</b>：SSS ＞ SS ＞ S ＞ A ＞ B ＞ C ＞ D ＞ E</p>
