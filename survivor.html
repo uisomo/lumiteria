@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script src="lumi-backup.js"></script>
+<script src="lumi-settings.js"></script>
+<script src="lumi-study.js"></script>
+<script src="lumi-call.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ルミテリア サバイバー</title>
@@ -193,6 +196,8 @@ h3{margin:14px 0 4px;color:#7de3ff;font-size:16px;text-align:left}
     <button class="btn sub" id="b-combo">🔗 しんかの くみあわせ</button>
     <button class="btn sub" id="b-help">❓ ヘルプ</button>
     <button class="btn sub" id="b-mini">🎮 ミニゲーム</button>
+    <button class="btn sub" id="b-hosi">⭐ ほしかけサバイバー</button>
+    <button class="btn sub" id="b-set">⚙️ せってい</button>
   </div>
   <div class="small" id="t-up"></div>
   <a class="btn sub" href="world.html">← ルミテリアに もどる</a>
@@ -583,7 +588,7 @@ const ALLY={
  mage:{name:'ミラ',ico:'🪄',job:'まほうつかい',hp:50,dmg:15,cd:1.5,rng:280,kind:'fire',cost:500,good:'ひのたまで まとめて ドカン'},
  healer:{name:'ハナ',ico:'💚',job:'そうりょ',hp:65,dmg:6,cd:1.3,rng:200,kind:'heal',cost:600,good:'じぶんと なかまの HPを かいふく する'}
 };
-const ALLY_MAX=10,PARTY_MAX=3,upCost=lv=>80*lv;
+const PARTY_MAX=3,upCost=(lv,n=1)=>80*(n*lv+n*(n-1)/2);   // なかまの レベルは むせいげん
 const allyName=k=>k==='me'?'じぶん':ALLY[k].job+'の '+ALLY[k].name;
 /* ---------- ストーリー ---------- */
 const SPK={mayor:{face:'👴',name:'ちょうちょうの ゴンゾウ'},me:{face:'🦸',name:'あなた'},kid:{face:'👧',name:'まちの こ ミナ'}};
@@ -684,7 +689,7 @@ function newG(mode,ch){
   return g;
 }
 function mkAlly(id,g){
-  const A=ALLY[id],a=SV.allies[id],s=charStats(id),k=1+.15*((a.lv|0||1)-1);
+  const A=ALLY[id],a=SV.allies[id],s=charStats(id),k=1+.15*(botLv(id)-1);
   const mh=Math.max(20,Math.round(A.hp*k+s.hp));
   return{id,x:g.p.x+rnd(-50,50),y:g.p.y+rnd(-50,50),hp:mh,mh,dmg:A.dmg*k*(1+s.atk/100),cd:A.cd/Math.max(.5,1+s.skill/100),t:rnd(.2,.8),
     def:Math.min(.6,Math.max(-.3,s.def/100)),spd:175*Math.max(.5,1+s.spd/100),inv:0,down:0,fx:1,fy:0,moving:false};
@@ -1615,7 +1620,7 @@ function paramsHTML(key){
   const s=charStats(key),rows=[['❤️ たいりょく',s.hp,100,''],['⚔️ こうげき',s.atk,100,'%'],['🛡️ まもり',s.def,40,'%'],['👟 はやさ',s.spd,40,'%'],['🍀 うん',s.luck,40,'%'],['💥 かいしん',s.crit,30,'%'],['⏩ スキルの はやさ',s.skill,50,'%']];
   let h='<div class="params">';
   for(const[n,v,mx,u]of rows)h+=`<span>${n}</span><i><b class="${v<0?'neg':''}" style="width:${Math.min(100,Math.abs(v)/mx*100)}%"></b></i><span>${sg(v)}${u}</span>`;
-  if(key!=='me'){const A=ALLY[key],a=SV.allies[key],k=1+.15*(a.lv-1);h+=`<span>🤝 なかまの つよさ</span><i><b style="width:${a.lv*10}%"></b></i><span>HP ${Math.round(A.hp*k+s.hp)}・こうげき ${Math.round(A.dmg*k*(1+s.atk/100))}</span>`}
+  if(key!=='me'){const A=ALLY[key],a=SV.allies[key],k=1+.15*(a.lv-1);h+=`<span>🤝 なかまの つよさ</span><i><b style="width:${(botLv(key)-1)%10*10+10}%"></b></i><span>Lv ${yen(botLv(key))}・HP ${yen(Math.round(A.hp*k+s.hp))}・こうげき ${yen(Math.round(A.dmg*k*(1+s.atk/100)))}</span>`}
   return h+'</div>';
 }
 /* そうび（じぶん と なかまを きりかえ） */
@@ -1685,16 +1690,16 @@ function openChests(res){
 /* なかま */
 function openAlly(){
   const cn=loadMeta().coins;
-  let h=`<h2>🤝 なかま</h2><div class="money"><span>🪙 ${yen(cn)}</span></div><p class="small">コインで なかまを やとうと、いっしょに じどうで たたかって くれるよ（${PARTY_MAX}にん まで）。<br>そうびは 🎽 そうび がめんの タブで きりかえ。</p>`;
+  let h=`<h2>🤝 なかま</h2><div class="money"><span>🪙 ${yen(cn)}</span></div><p class="small">コインで なかまロボを やとうと、いっしょに じどうで たたかって くれるよ（${PARTY_MAX}にん まで）。<br>🤖 レベルは <b>どこまでも</b> あがるよ！ レベルが あがると <b>からだの いろ</b>も かわる！<br>そうびは 🎽 そうび がめんの タブで きりかえ。</p>`;
   for(const id in ALLY){const A=ALLY[id],a=SV.allies[id];
-    if(!a){h+=`<div class="row"><div class="ic">${A.ico}</div><div class="gr"><b>${A.job}の ${A.name}</b><div class="ds">HP ${A.hp}・こうげき ${A.dmg}</div><div class="strong">💪 ${A.good}</div></div><button data-hire="${id}" ${cn<A.cost?'disabled':''}>🪙${yen(A.cost)} やとう</button></div>`;continue}
-    const inP=SV.party.includes(id),k=1+.15*(a.lv-1),cost=upCost(a.lv);
-    h+=`<div class="row ${inP?'on':''}"><div class="ic">${A.ico}</div><div class="gr"><b>${A.job}の ${A.name}　Lv ${a.lv}${a.lv>=ALLY_MAX?' MAX':''}</b><div class="ds">HP ${Math.round(A.hp*k)}・こうげき ${Math.round(A.dmg*k)}（つぎの Lvで +15%）</div><div class="strong">💪 ${A.good}</div>
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini" data-up="${id}" ${a.lv>=ALLY_MAX||cn<cost?'disabled':''}>⬆️ つよくする 🪙${yen(cost)}</button><button class="mini sub" data-party="${id}">${inP?'✅ いっしょに いく':'るすばん'}</button><button class="mini sub" data-eqa="${id}">🎽 そうび</button></div></div></div>`}
-  menu(h+back());
+    if(!a){h+=`<div class="row"><div>${botCv(id,1)}</div><div class="gr"><b>${A.job}の ${A.name}</b><div class="ds">HP ${A.hp}・こうげき ${A.dmg}</div><div class="strong">💪 ${A.good}</div></div><button data-hire="${id}" ${cn<A.cost?'disabled':''}>🪙${yen(A.cost)} やとう</button></div>`;continue}
+    const inP=SV.party.includes(id),lv=botLv(id),k=1+.15*(lv-1);
+    h+=`<div class="row ${inP?'on':''}"><div>${botCv(id,lv)}</div><div class="gr"><b>${A.ico} ${A.job}の ${A.name}　Lv ${yen(lv)}</b><div class="ds">HP ${yen(Math.round(A.hp*k))}・こうげき ${yen(Math.round(A.dmg*k))}（つぎの Lvで つよくなる）</div><div class="ds">🎨 ${botCol(id,lv)[0]} → つぎは ${botCol(id,lv+1)[0]}</div><div class="strong">💪 ${A.good}</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${[1,10,100].map(n=>`<button class="mini" data-up="${id}" data-n="${n}" ${cn<upCost(lv,n)?'disabled':''}>⬆️ +${n} 🪙${yen(upCost(lv,n))}</button>`).join('')}<button class="mini sub" data-party="${id}">${inP?'✅ いっしょに いく':'るすばん'}</button><button class="mini sub" data-eqa="${id}">🎽 そうび</button></div></div></div>`}
+  menu(h+back());botIcons();
   on('[data-hire]',d=>{const A=ALLY[d.hire];if(loadMeta().coins<A.cost)return;saveCoins(-A.cost);SV.allies[d.hire]={lv:1};SV.eq[d.hire]={w:null,c:'normal'};
     if(SV.party.length<PARTY_MAX)SV.party.push(d.hire);addPXP(20);saveSV();toast2(`${A.ico} ${A.name}が なかまに なった！`);openAlly()});
-  on('[data-up]',d=>{const a=SV.allies[d.up],c=upCost(a.lv);if(a.lv>=ALLY_MAX||loadMeta().coins<c)return;saveCoins(-c);a.lv++;addPXP(5);saveSV();openAlly()});
+on('[data-up]',d=>{const a=SV.allies[d.up],lv=botLv(d.up),n=+d.n||1,c=upCost(lv,n);if(loadMeta().coins<c)return;const y=$('m-body').scrollTop;saveCoins(-c);a.lv=lv+n;addPXP(5);saveSV();openAlly();$('m-body').scrollTop=y;toast2(`🤖 ${ALLY[d.up].name}が Lv ${yen(a.lv)}に！<br>🎨 ${botCol(d.up,a.lv)[0]}に かわった！`)});
   on('[data-party]',d=>{const i=SV.party.indexOf(d.party);if(i>=0)SV.party.splice(i,1);else if(SV.party.length<PARTY_MAX)SV.party.push(d.party);else toast2(`いっしょに いけるのは ${PARTY_MAX}にん まで`);saveSV();openAlly()});
   on('[data-eqa]',d=>{eqTab=d.eqa;openEquip()});
 }
@@ -1745,7 +1750,7 @@ function openHelp(){
   <p><b>⚔️ ノーマル</b>：10ぷん いきのこれたら クリア。</p>
   <p><b>🎽 そうび</b>：コスチュームと ぶきを つける。うえの タブで「じぶん」と「なかま」を きりかえ。パラメーターも みられる。</p>
   <p><b>🧰 たからばこ</b>：💰 小判で あける。ぶき（SSS〜Eランク）や めずらしい コスチュームが でる。</p>
-  <p><b>🤝 なかま</b>：🪙 コインで やとう・つよくする。いっしょに じどうで たたかう（${PARTY_MAX}にん まで）。たおれても すこしで ふっかつ。</p>
+  <p><b>🤝 なかま</b>：🪙 コインで やとう・つよくする。いっしょに じどうで たたかう ロボ（${PARTY_MAX}にん まで）。レベルは むせいげんで、あがると いろが かわる。たおれても すこしで ふっかつ。</p>
   <p><b>👕 おみせ</b>：🪙 コインで コスチューム を かう。</p>
   <p><b>💎 ショップ</b>：スマホアプリばんの かきん。おうちの ひとと いっしょに。</p>
   <p><b>ランク</b>：SSS ＞ SS ＞ S ＞ A ＞ B ＞ C ＞ D ＞ E</p>
@@ -1929,6 +1934,8 @@ $('b-home').addEventListener('click',showTitle);
 $('b-equip').addEventListener('click',()=>{eqTab='me';openEquip()});
 $('b-chest').addEventListener('click',()=>openChests());
 $('b-ally').addEventListener('click',openAlly);
+$('b-hosi').addEventListener('click',()=>{location.href='rpg.html'});
+$('b-set').addEventListener('click',()=>LumiSet.open());
 $('b-shop').addEventListener('click',openShop);
 $('b-iap').addEventListener('click',openIAP);
 $('b-help').addEventListener('click',openHelp);
@@ -2063,11 +2070,89 @@ function drawHero(){
     for(let i=0;i<s.ch;i++){ctx.beginPath();ctx.arc(p.x-(s.ch-1)*5+i*10,p.y-40,3,0,6.3);ctx.fillStyle='#9be8ff';ctx.fill()}
   }
 }
+/* ---------- 🤖 なかまロボ（4たい ぜんぶ ちがう かたち。Lvが 1 あがる たびに いろが かわる・Lvは むせいげん） ---------- */
+const BOTC=[ // [なまえ, からだ, あかるい ところ, くらい ところ]
+ ['こい こんいろ','#1b2a63','#4a63b8','#0c1433'],['こい あお','#0b3fa8','#3f86ff','#062258'],['こい くろ','#1d1f27','#5a6072','#08090d'],['こい むらさき','#45167f','#8b4fe0','#220945'],
+ ['こい みどり','#0c5a35','#2fae70','#052c1a'],['こい あか','#8a0f22','#e2405a','#45060f'],['こい あおみどり','#07555f','#22a7b5','#032a30'],['こい ちゃいろ','#5a3213','#b0713a','#2c1707'],
+ ['こい はいいろ','#3a424f','#8593a8','#1b2028'],['こい きんいろ','#8a6206','#f0bd3a','#463100']];
+const BOTG=['#4cf3ff','#ffd84d','#ff5fd0','#7dff9a','#ff8a3d','#c79bff','#ff5a5a','#ffffff'];   // ひかる ところ（10レベルごとに かわる）
+const BOTI={sword:0,archer:1,mage:2,healer:3};
+function botLv(id){return Math.max(1,Math.floor(+(SV.allies[id]||{}).lv||1))}
+const botCol=(id,lv)=>BOTC[(lv-1+BOTI[id])%BOTC.length],botGlow=(id,lv)=>BOTG[(Math.floor((lv-1)/BOTC.length)+BOTI[id])%BOTG.length];
+function drawBot(g,id,lv,t,o){
+  o=o||{};const C=botCol(id,lv),M=C[1],L=C[2],D=C[3],N=botGlow(id,lv),mv=!!o.moving,ph=o.wp==null?t*11:o.wp,sw=mv?Math.sin(ph):0,hv=Math.sin(t*3.2)*1.6,at=o.atk||0;
+  const R=(x,y,w,h,r,f)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=f;g.fill();g.stroke()},
+   Q=(pts,f)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=f;g.fill();g.stroke()},
+   O=(x,y,r,f,ry)=>{g.beginPath();g.ellipse(x,y,r,ry||r,0,0,6.2832);g.fillStyle=f;g.fill();g.stroke()},
+   mt=(y0,y1)=>{const q=g.createLinearGradient(-8,y0,8,y1);q.addColorStop(0,L);q.addColorStop(.45,M);q.addColorStop(1,D);return q},
+   sv=(y0,y1)=>{const q=g.createLinearGradient(-6,y0,6,y1);q.addColorStop(0,'#f6faff');q.addColorStop(.5,'#c9d5e6');q.addColorStop(1,'#8391a8');return q},   // ぎんいろの メカ
+   eyes=(x,y,w,s)=>{R(x-w/2,y-3.8,w,7.6,3,'#0b0918');dot(x-w*.2+1,y,s);dot(x+w*.24+1,y,s)},   // くろい バイザーと ひかる ふたつの め
+   ant=(x,y,h)=>{g.beginPath();g.moveTo(x,y);g.lineTo(x,y-h);g.stroke();dot(x,y-h,1.9)},
+   lit=(fn,a)=>{g.save();g.fillStyle=N;g.strokeStyle=N;g.globalAlpha*=a==null?.28:a;g.lineWidth=5;fn();g.restore();g.save();g.fillStyle=N;g.strokeStyle=N;g.lineWidth=1.8;fn();g.restore()},   // ひかり（ぼかしを つかわない＝かるい）
+   dot=(x,y,r)=>{g.save();g.fillStyle=N;g.globalAlpha*=.3;g.beginPath();g.arc(x,y,r*2.1,0,6.3);g.fill();g.restore();g.fillStyle=N;g.beginPath();g.arc(x,y,r,0,6.3);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x-r*.25,y-r*.25,r*.42,0,6.3);g.fill()},
+   jet=(x,y,s)=>{g.save();g.globalAlpha*=.8;const h=(9+Math.sin(t*31+x)*3)*s;g.fillStyle=N;g.beginPath();g.moveTo(x-3.2*s,y);g.quadraticCurveTo(x,y+h*1.7,x+3.2*s,y);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(x-1.5*s,y);g.quadraticCurveTo(x,y+h*.9,x+1.5*s,y);g.fill();g.restore()};
+  g.save();g.lineJoin='round';g.lineCap='round';g.strokeStyle='#0a0b14';g.lineWidth=1.8;
+  if((o.fx||0)<0)g.scale(-1,1);
+  if(id==='sword'){// ⚔️ レオ：がっしりした きしロボ（ライオンの たてがみ・かたの よろい・ひかりの けん・たて）
+    const b=mv?Math.abs(sw)*2:hv*.3;
+    if(o.cape)Q([[-7,-10-b],[-2,-11-b],[-10+sw,13-b],[-19+sw*2,10-b]],o.cape);
+    for(const s of[-1,1]){const f=s*sw*3;R(-3+s*5+f*.5,4-b*.5,6,8,2,sv(4,12));R(-4.5+s*5+f,10-Math.max(0,s*sw)*3,9,5.5,2,M)}
+    Q([[-11,-11-b],[11,-11-b],[8,5-b],[4,8-b],[-4,8-b],[-8,5-b]],mt(-12,8));Q([[-6.5,-9.5-b],[6.5,-9.5-b],[4,2-b],[-4,2-b]],sv(-10,2));dot(0,-4.5-b,2.6);
+    // たて
+    g.save();g.translate(-14,-2-b);Q([[-5,-8],[5,-8],[5,3],[0,10],[-5,3]],mt(-8,10));lit(()=>{g.beginPath();g.moveTo(0,-5);g.lineTo(0,5);g.moveTo(-3,-2);g.lineTo(3,-2);g.stroke()});g.restore();
+    for(const s of[-1,1]){Q([[s*8,-14-b],[s*17,-13-b],[s*18,-6-b],[s*9,-6-b]],L);Q([[s*12,-14-b],[s*17,-19-b],[s*17,-13-b]],M)}
+    // あたま：たてがみ → かぶと
+    for(let i=0;i<9;i++){const a=-Math.PI*1.12+i*(Math.PI*1.24/8);Q([[Math.cos(a-.17)*8.5,-21-b+Math.sin(a-.17)*8],[Math.cos(a)*15.5,-21-b+Math.sin(a)*14.5],[Math.cos(a+.17)*8.5,-21-b+Math.sin(a+.17)*8]],i%2?L:M)}
+    R(-8.5,-29-b,17,15,4,sv(-29,-14));eyes(0,-20.5-b,14.5,1.8);Q([[-9,-25-b],[-8,-30-b],[8,-30-b],[9,-25-b]],M);ant(0,-30-b,7);
+    // けん
+    g.save();g.translate(15,0-b);g.rotate(.35+at*1.5+(mv?sw*.08:0));lit(()=>{g.beginPath();g.moveTo(0,-5);g.lineTo(0,-27);g.stroke()},.45);g.strokeStyle='#fff';g.lineWidth=1.3;g.beginPath();g.moveTo(0,-6);g.lineTo(0,-26);g.stroke();g.strokeStyle='#0a0b14';g.lineWidth=1.6;R(-5,-6,10,3,1.4,L);R(-1.6,-3,3.2,7,1.4,D);g.restore();
+  }else if(id==='archer'){// 🏹 ソラ：そらとぶ ハヤブサロボ（おおきな つばさ・ジェット・ひかりの ゆみ）
+    const b=5+hv,fl=Math.sin(t*9)*3;
+    for(const s of[-1,1]){// つばさ 3まい
+      for(let k=2;k>=0;k--)Q([[s*4,-12-b+k*3],[s*(23-k*4),-25-b+k*9-fl],[s*(20-k*4),-15-b+k*8-fl*.6],[s*5,-5-b+k*3]],[L,M,D][k]);
+      lit(()=>{g.beginPath();g.moveTo(s*7,-12-b);g.lineTo(s*20,-21-b-fl);g.stroke()},.3)}
+    jet(-3.5,8-b,.9);jet(3.5,8-b,.9);
+    Q([[-5,5-b],[0,12-b],[5,5-b]],D);Q([[-7,-14-b],[7,-14-b],[5,5-b],[0,9-b],[-5,5-b]],mt(-14,9));Q([[-4.5,-12-b],[4.5,-12-b],[3.4,0-b],[-3.4,0-b]],sv(-12,0));dot(0,-6-b,2.2);lit(()=>{g.beginPath();g.moveTo(-3.5,1-b);g.lineTo(0,4-b);g.lineTo(3.5,1-b);g.stroke()});
+    // あたま：とがった くちばし・とさか
+    Q([[-6,-27-b],[-15,-34-b],[-2,-31-b]],L);Q([[-6,-24-b],[-13,-27-b],[-4,-28-b]],M);O(0,-22-b,8.4,sv(-30,-14),7.8);Q([[5,-26-b],[15,-20-b],[5,-17-b]],'#ffb52e');
+    eyes(.6,-23-b,12.5,1.6);
+    // ゆみ
+    g.save();g.translate(14-at*3,-5-b);lit(()=>{g.beginPath();g.arc(-3,0,12,-1.15,1.15);g.stroke()},.4);g.strokeStyle='#eafcff';g.lineWidth=1;g.beginPath();g.moveTo(1.9,-10.9);g.lineTo(-3-at*4,0);g.lineTo(1.9,10.9);g.stroke();lit(()=>{g.beginPath();g.moveTo(-5-at*4,0);g.lineTo(12,0);g.stroke()},.25);g.restore();
+  }else if(id==='mage'){// 🪄 ミラ：うかぶ まほうの コアロボ（とんがりぼうし・ひとつ目・まわる わ）
+    const b=5+hv,a=t*1.7,ring=f=>{g.save();g.translate(0,-9-b);g.rotate(-.28);lit(()=>{g.beginPath();g.ellipse(0,0,21,6.5,0,f?0:Math.PI,f?Math.PI:Math.PI*2);g.stroke()},.35);g.restore()};
+    ring(false);
+    Q([[-9,-4-b],[9,-4-b],[13,9-b],[6,6-b],[0,13-b+hv*.6],[-6,6-b],[-13,9-b]],mt(-4,13));lit(()=>{g.beginPath();g.moveTo(-5,1-b);g.lineTo(0,7-b);g.lineTo(5,1-b);g.stroke()});
+    O(0,-12-b,12,sv(-24,0));eyes(0,-12.5-b,18,2.3);g.lineWidth=1.2;lit(()=>{g.beginPath();g.moveTo(-3,-5.2-b);g.lineTo(3,-5.2-b);g.stroke()},.3);
+    g.strokeStyle='#0a0b14';g.lineWidth=1.8;Q([[-10,-22-b],[10,-22-b],[4,-33-b],[-7,-43-b]],mt(-43,-20));g.beginPath();g.ellipse(0,-21.5-b,16,3.8,0,0,6.3);g.fillStyle=L;g.fill();g.stroke();lit(()=>{g.beginPath();g.moveTo(-8,-25-b);g.lineTo(8,-25-b);g.stroke()});dot(-7,-43-b,1.9);
+    ring(true);
+    for(let i=0;i<3;i++){const an=a+i*2.094,x=Math.cos(an)*20,y=-9-b+Math.sin(an)*7;g.lineWidth=1.2;Q([[x,y-4],[x+2.8,y],[x,y+4],[x-2.8,y]],i%2?N:'#fff')}
+    g.lineWidth=1.8;g.save();g.translate(17,-6-b);g.rotate(.15-at*.5);g.strokeStyle=L;g.lineWidth=2.6;g.beginPath();g.moveTo(0,14);g.lineTo(0,-10);g.stroke();dot(0,-13,3.3+at*2);g.restore();
+  }else{// 💚 ハナ：まるくて おおきい レスキューロボ（はなの アンテナ・ハートの むね・キャタピラ・いやしの て）
+    const b=mv?Math.abs(sw)*1.2:hv*.3;
+    R(-15,6,30,10,5,D);for(let i=0;i<4;i++){O(-10+i*6.7,11,2.9,M);g.save();g.translate(-10+i*6.7,11);g.rotate(ph*.6);g.strokeStyle=L;g.lineWidth=1.2;g.beginPath();g.moveTo(-2,0);g.lineTo(2,0);g.stroke();g.restore()}
+    for(const s of[-1,1]){const y=-3-b+(s>0?-at*6:0);R(s*12-(s<0?6:0),-8-b,6,6,2,D);O(s*18,y+3,5.2,mt(-6,6));dot(s*18,y+3,1.7)}
+    g.beginPath();g.roundRect(-14,-16-b,28,24,8);g.fillStyle=mt(-16,8);g.fill();g.stroke();
+    R(-9.5,-12-b,19,16,4,sv(-12,4));g.fillStyle=N;g.strokeStyle='#0a0b14';const hb=1+Math.max(0,Math.sin(t*5))*.12;g.save();g.translate(0,-3.6-b);g.scale(hb,hb);g.lineWidth=1.2;g.beginPath();g.moveTo(0,4.6);g.bezierCurveTo(-8,-1,-5,-6.5,0,-2.6);g.bezierCurveTo(5,-6.5,8,-1,0,4.6);g.fillStyle='#ff4f7d';g.fill();g.stroke();g.restore();
+    g.lineWidth=1.8;R(-11,-32-b,22,16,5,sv(-32,-16));for(const s of[-1,1])R(s*12-1.8,-27-b,3.6,7,1.4,M);
+    eyes(0,-24-b,17,2.1);
+    g.strokeStyle='#0a0b14';g.beginPath();g.moveTo(-3,-32-b);g.lineTo(-4,-38-b);g.stroke();for(let i=0;i<5;i++){const an=i*1.2566+t*.8;g.lineWidth=1;O(-4+Math.cos(an)*3.4,-41-b+Math.sin(an)*3.4,2.5,N)}O(-4,-41-b,2,'#ffe14a');
+  }
+  g.restore();
+}
+/* メニューの え */
+function botIcons(){$('m-body').querySelectorAll('canvas[data-bot]').forEach(c=>{const g=c.getContext('2d');g.scale(2,2);g.translate(36,48);g.scale(1.05,1.05);drawBot(g,c.dataset.bot,+c.dataset.lv||1,.6,{fx:1})})}
+const botCv=(id,lv)=>`<canvas data-bot="${id}" data-lv="${lv}" width="144" height="144" style="position:static;width:72px;height:72px;touch-action:auto;border-radius:14px;background:radial-gradient(circle at 50% 40%,#dfeaff,#8fa3d8)"></canvas>`;
 function drawAlly(a){
   const A=ALLY[a.id],C=COS[(SV.eq[a.id]||{}).c]||COS.normal;
-  if(a.down>0){ctx.globalAlpha=.45;drawBody(a.x,a.y,a.fx,a.fy,false,.8,C,0);ctx.globalAlpha=1;ctx.font='16px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💤',a.x,a.y-36);return}
-  drawBody(a.x,a.y,a.fx,a.fy,a.moving,.8,C,a.inv,a.wp);ctx.globalAlpha=1;
-  ctx.font='15px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(A.ico,a.x+15,a.y-28);
+  const lv=botLv(a.id),fm=C._k?formOf(C._k):1,dn=a.down>0,air=a.id==='archer'||a.id==='mage';
+  if(a.fx>.15)a.sd=1;else if(a.fx<-.15)a.sd=-1;
+  ctx.save();ctx.translate(a.x,a.y);if(dn)ctx.globalAlpha=.45;else if(a.inv>0&&((G.T*20)|0)%2)ctx.globalAlpha=.45;
+  shadowAt(1,15,air?13:18,air?5:7,air?.6:1);if(fm>1&&!dn)drawAura(fm,C,0);
+  if(dn){ctx.translate(0,8);ctx.rotate(.5)}
+  drawBot(ctx,a.id,lv,dn?0:G.T,{fx:a.sd||1,moving:a.moving&&!dn,wp:a.wp,cape:C.cape,atk:dn?0:clamp(1-(a.cd-a.t)/.22,0,1)*(a.t>0&&a.t<=a.cd?1:0)});
+  ctx.font='15px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';if(C.hat)ctx.fillText(C.hat,0,-46);
+  ctx.restore();ctx.globalAlpha=1;
+  if(dn){ctx.font='16px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💤',a.x,a.y-40);return}
   const w=30;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(a.x-w/2-1,a.y+17,w+2,5);ctx.fillStyle='#7de3ff';ctx.fillRect(a.x-w/2,a.y+18,w*Math.max(0,a.hp/a.mh),3);
 }
 function drawEnemy(e){
@@ -2526,7 +2611,7 @@ const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;'
 function netProf(){try{const p=JSON.parse(localStorage.getItem('lumiteria-profile')),k=JSON.parse(localStorage.getItem('lumi-chatkey'));
   if(p&&p.no&&typeof k==='string'&&k)return{no:p.no,nick:p.nick||'ともだち',icon:p.icon||'🙂',key:k}}catch(e){}return null}
 function netSend(o){if(NET&&NET.ws&&NET.ws.readyState===1)try{NET.ws.send(JSON.stringify(o))}catch(e){}}
-function netClose(){const N=NET;if(!N)return;N.gone=true;clearInterval(N.pingI);try{N.ws.close()}catch(e){}if(NET===N)NET=null}
+function netClose(){const N=NET;if(!N)return;N.gone=true;LumiVoice.leave(true);clearInterval(N.pingI);try{N.ws.close()}catch(e){}if(NET===N)NET=null}
 const KIND_NM={coop:'🤝 いっしょに',vs:'⚔️ たいせん'};
 /* ---- ともだちの いちらん ---- */
 async function openFriends(){
@@ -2572,11 +2657,12 @@ function netPeerAdd(m){
 function netMsg(m){
   const N=NET,g=G;
   switch(m.t){
-  case 'welcome':N.ok=true;N.hostNo=m.host||N.hostNo;N.host=N.hostNo===N.pf.no;N.members=[{no:N.pf.no,nick:N.pf.nick,icon:N.pf.icon,host:N.host},...(m.members||[]).filter(x=>x.no!==N.pf.no)];for(const x of m.members||[])if(x.no!==N.pf.no)netPeerAdd(x);/* サーバーの members は じぶんいがい */if(N.host)netSend({t:'kind',k:N.kind});if(N.lobby)lobby();break;
+  case 'rtc':LumiVoice.on(m.from,m.d);return;
+  case 'welcome':N.ok=true;LumiVoice.join({me:N.pf.no,send:(to,d)=>{if(NET===N)netSend(to?{t:'rtc',to,d}:{t:'rtc',d})}});N.hostNo=m.host||N.hostNo;N.host=N.hostNo===N.pf.no;N.members=[{no:N.pf.no,nick:N.pf.nick,icon:N.pf.icon,host:N.host},...(m.members||[]).filter(x=>x.no!==N.pf.no)];for(const x of m.members||[])if(x.no!==N.pf.no)netPeerAdd(x);/* サーバーの members は じぶんいがい */if(N.host)netSend({t:'kind',k:N.kind});if(N.lobby)lobby();break;
   case 'join':{const i=N.members.findIndex(x=>x.no===m.m.no);if(i<0)N.members.push(m.m);else N.members[i]=m.m;const q=netPeerAdd(m.m);
     if(N.host)netSend({t:'kind',k:N.kind});
     if(N.lobby)lobby();else if(q)toast2('👫 '+escH(q.nick)+' が きたよ！');break}
-  case 'leave':{N.members=N.members.filter(x=>x.no!==m.no);const q=N.peers[m.no];if(q){q.left=true;if(!N.lobby)toast2('👋 '+escH(q.nick)+' が ぬけたよ')}
+  case 'leave':{LumiVoice.drop(m.no);N.members=N.members.filter(x=>x.no!==m.no);const q=N.peers[m.no];if(q){q.left=true;if(!N.lobby)toast2('👋 '+escH(q.nick)+' が ぬけたよ')}
     if(N.lobby)lobby();break}
   case 'closed':netLost(m.why||'へやが しまったよ');break;
   case 'kind':if(!N.host&&KIND_NM[m.k]){N.kind=m.k;if(N.lobby)lobby()}break;
@@ -2781,7 +2867,9 @@ showTitle();
   if(q.has('embed')&&parent!==window){window.__lumiEmbed=true;showTitle=function(){parent.postMessage('lumi-evo-close',location.origin)};}
   if(q.has('evo'))openEvo();
 }
-window.__surv={addSkill,runChest,killE,playRush,openChests,openMini,get GF(){return GF},get D(){return D},get G(){return G},get st(){return st},get SV(){return SV},finish,startRun,pick,SK,E:()=>E,calc,loadMeta,update,openChest,WPN,COS,ALLY,STORY};
+if(!new URLSearchParams(location.search).has('embed'))LumiCall.init({me:netProf,toast:toast2,api:async b=>{const pf=netProf();if(!pf)throw new Error('noprof');   // 📞 サバイバーで あそんでいる ときも でんわを うけられる
+  const r=await fetch(NETURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({me:pf.no,nick:pf.nick,icon:pf.icon,key:pf.key,...b})});if(!r.ok)throw new Error('http');return r.json()}});
+window.__surv={openFriends,addSkill,openAlly,drawBot,runChest,killE,playRush,openChests,openMini,get GF(){return GF},get D(){return D},get G(){return G},get st(){return st},get SV(){return SV},finish,startRun,pick,SK,E:()=>E,calc,loadMeta,update,openChest,WPN,COS,ALLY,STORY};
 })();
 </script>
 </body>

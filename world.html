@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script src="lumi-backup.js"></script>
+<script src="lumi-settings.js"></script>
+<script src="lumi-study.js"></script>
+<script src="lumi-call.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ルミテリア（るみテリア）- スマホで あそべる ぼうけんゲーム</title>
 <meta name="description" content="ルミテリア（るみテリア・Lumiteria）は スマホや パソコンで すぐ あそべる こどもむけの 3D ぼうけんゲーム。まち・がっこう・おやしき・てんごく・じどうしゃ で あそぼう。">
@@ -112,6 +115,7 @@
   .tbtn.gacha { --a:#52b0ff; --b:#1450d8; --g:rgba(60,140,255,.85); }
   .tbtn.start { --a:#ff6060; --b:#d00c2c; --g:rgba(255,60,80,.95); font-size:clamp(28px,5.2vw,50px); animation:pulse 1.6s ease-in-out infinite; }
   .tbtn.up    { --a:#b088ff; --b:#5a26d4; --g:rgba(150,100,255,.85); }
+  .tbtn.hosi { --a:#ffe766; --b:#e08a00; --g:rgba(255,200,60,.8); } .tbtn.author { --a:#ff9ecb; --b:#c22f7e; --g:rgba(255,110,180,.8); } .tbtn.set { --a:#9fb0c8; --b:#46566f; --g:rgba(150,175,210,.7); }
   @keyframes pulse { 0%,100% { box-shadow:0 0 22px var(--g), inset 0 -7px 0 rgba(0,0,0,.25), inset 0 7px 0 rgba(255,255,255,.35); } 50% { box-shadow:0 0 46px var(--g), inset 0 -7px 0 rgba(0,0,0,.25), inset 0 7px 0 rgba(255,255,255,.35); } }
   .tbtn small { display:block; font-size:13px; opacity:.95; margin-top:2px; }
   @media (max-width:560px) { .tbtns { grid-template-columns:1fr 1fr; } .tbtn.start { grid-column:1 / -1; order:-1; } .coins { font-size:20px; gap:6px; } .coin { width:30px; height:30px; font-size:16px; } .lvbox { min-width:0; max-width:52%; font-size:12px; } .lvbox b { font-size:18px; } .lvbox small { font-size:10px; } .titlewrap { padding-top:96px; } .planmini { top:44px; font-size:12px; } }
@@ -2405,7 +2409,9 @@ function milkCow(a) {
   if (a.milkDay === S.day) return toast("🐄 きょうは もう ミルクを もらったよ。あしたまた きてね");
   a.milkDay = S.day; bits(a.x, groundAt(a.x,a.z)+1, a.z, 0xffffff, 10); gain("milk", 1, "🐄 ");
 }
-function jump() {   // 🎅 サンタは そらでも なんども ジャンプできる（そらを とべる）
+function jump() {
+  if (hvCar) return;   // 🚗 てんごくの くるま：スペースで そらへ（driveHv）
+  // 🎅 サンタは そらでも なんども ジャンプできる（そらを とべる）
   if (driving) return honk();
   const fly = S.job === "santa" && !P.onGround && !P.swim && P.y < (inside === HEAVEN || inside === MOON ? 0 : groundAt(P.x, P.z)) + 40;
   if (P.onGround || P.swim || fly) { P.vy = P.swim ? 5 : fly ? 7.5 : 8.5; P.onGround = false; } }
@@ -2966,6 +2972,8 @@ function toggleDoor() {
   if (!running || menuOpen || trainRide) return;
   if (driving) { if (CARS[driving.d.kind].boat && !boatShore(driving)) return toast("🚢 うみの まんなかでは おりられないよ。きし（りく）の ちかくまで いってね"); return exitCar(); }
   if (inside === MOON) return nearMoon(MOON_SP.rocket, 5) ? rocketHome() : toast("🚀 ちきゅうに かえる ときは ロケットの ちかくで おしてね");
+  if (hvCar) return hvCarOff();
+  if (inside === HEAVEN && nearHvCar()) return openHvCars();
   if (inside === HEAVEN) return toast(`🌈 にじの はしで ${isTouch ? "✊" : "1"} を おすと`+" もとの せかいに もどれるよ");
   if (inside) { if (nearDoor()) exitHouse(); else toast(floorN > 0 ? "1かいの ドアから そとに でられるよ（🛗エレベーターか 🪜かいだんで おりてね）" : (isTouch ? "ドアの ちかくで 🚪 を おそう" : "ドアの ちかくで E を おそう")); return; }
   if (buildMode) return toast("たてるモードを やめてから はいってね");
@@ -3109,7 +3117,7 @@ function playNote(freq, dur = .9, vol = .35) {
   const ac = audio(); if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
   o.type = "triangle"; o2.type = "sine"; o.frequency.value = freq; o2.frequency.value = freq*2;
   const g2 = ac.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(g); o.connect(g); g.connect(ac.destination);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  g.gain.setValueAtTime(0, t); vol = Math.max(.0011, vol * LumiSet.vol()); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);
 }
 const PIANO_KEYS = [["ド",261.63,"a"],["レ",293.66,"s"],["ミ",329.63,"d"],["ファ",349.23,"f"],["ソ",392,"g"],["ラ",440,"h"],["シ",493.88,"j"],["ド",523.25,"k"],["レ",587.33,"l"],["ミ",659.25,";"]];
@@ -3482,7 +3490,7 @@ function goHeaven() {
   closeMenu(); if (buildMode) setBuild(null); parkCar();
   if (inside) exitHouse();
   if (!hvBuilt) buildHeaven();
-  syncHvVils();
+  buildHvCarPad(); syncHvVils();
   if (!hlBuilt) buildHell(); hvHell = false; setHellSky(false);
   if (hvLabel) hvBridge.remove(hvLabel);
   hvLabel = labelSprite(`🌈 ${HOMES[S.home].name}の せかいに もどる`, "#ffffff"); hvLabel.scale.set(5, 1.25, 1); hvLabel.position.y = 8; hvBridge.add(hvLabel);
@@ -3496,6 +3504,7 @@ function goHeaven() {
   setTimeout(() => toast("🌈 にじの はしで 1（✊）を おすと、もとの せかいに もどれるよ"), 1800);
 }
 function exitHeaven() {
+  hvCarOff(true);
   hvCastle = false; hvHell = false; hvRide = null; setHellSky(false); inside = null; hvScene.remove(hero.g); scene.add(hero.g); hero.g.remove(hvHalo); hero.visible = true;
   colliders = outCols || []; outCols = null;
 }
@@ -3556,7 +3565,56 @@ function openHeavenShop() {
     spawnAnimal(k, S.spawn.x + (Math.random()-.5)*4, S.spawn.z + (Math.random()-.5)*4, true); toast(`😇 ${ANIMALS[k].icon} ${ANIMALS[k].name} が なかまに なった！ もとの せかいで まってるよ`); openHeavenShop(); });
   screen.querySelector("[data-close]").onclick = closeMenu;
 }
+// ====== 🚗 てんごくの くるま（スペース／⬆️ を おしている あいだ そらを とべる） ======
+const HV_CAR = { x:9, z:19 }, HV_UP = 70; let hvCar = null, hvCarPad = false;   // hvCar: { kind, g, v, alt, rot }
+function buildHvCarPad() {
+  if (hvCarPad) return; hvCarPad = true; const g = new THREE.Group(); g.position.set(HV_CAR.x, 0, HV_CAR.z); hvScene.add(g);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, .12, 32), new THREE.MeshLambertMaterial({ color:0xbfe0ff })); pad.position.y = .06; g.add(pad);
+  const rg = new THREE.Mesh(new THREE.TorusGeometry(3.4, .14, 8, 40), BM.gold); rg.rotation.x = Math.PI/2; rg.position.y = .14; g.add(rg);
+  const c = makeCarMesh("sports"); c.userData.label.visible = false; c.position.y = .9; c.rotation.y = .6; c.scale.setScalar(.8); g.add(c); hvCarPad = c;
+  const l = labelSprite("🚗 そらとぶ くるま のりば", "#fff3b0"); l.scale.set(5, 1.25, 1); l.position.y = 4.2; g.add(l);
+}
+const nearHvCar = () => !hvCastle && !hvHell && !hvRide && !hvCar && nearHv(HV_CAR);
+function openHvCars() {
+  const own = new Set((S.cars || []).map(d => d.kind));
+  openMenu(`<h2>🚗 そらとぶ くるま のりば</h2><p class="note">てんごくでは ぜんぶ ただ！ どれも そらを とべるよ。${isTouch ? "⬆️" : "スペース"}を おしている あいだ、うえに あがるよ</p>
+    ${Object.entries(CARS).map(([k, C]) => `<div class="row"><span class="ic">${C.icon}</span><div class="grow"><b>${C.name}</b><small>${own.has(k) ? "✅ もっている のりもの" : "てんごくで かりる"}</small></div><button data-hc="${k}">のる</button></div>`).join("")}
+    <p style="text-align:center"><button data-close>とじる</button></p>`);
+  screen.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { closeMenu(); hvCarOn(b.dataset.hc); }); screen.querySelector("[data-close]").onclick = closeMenu;
+}
+function hvCarOn(kind) {
+  if (inside !== HEAVEN || hvCar || !CARS[kind]) return;
+  const g = makeCarMesh(kind), C = CARS[kind]; hvScene.add(g); hvCar = { kind, g, v:0, alt:0, rot:Math.PI/2 }; P.x = HV_CAR.x + 3; P.z = HV_CAR.z; P.y = 0; P.vy = 0; yaw = hvCar.rot + Math.PI; keys.Space = false; hvCarPose(0); cnt("drive");
+  toast(`${C.icon} ${C.name}に のった！<br>${isTouch ? "スティック：うんてん　⬆️ おしっぱなし：そらへ　✊：おりる" : "W/S・A/D：うんてん　スペース おしっぱなし：そらへ　1/E：おりる"}`);
+}
+function hvCarOff(quiet) {
+  const c = hvCar; if (!c) return; if (!quiet && c.alt > 1.5) return toast("☁️ そらの うえでは おりられないよ。はなすと ゆっくり おりるよ");
+  hvCar = null; hvScene.remove(c.g); hero.g.visible = true; keys.Space = false; const C = CARS[c.kind], s = c.rot + Math.PI/2, rr = Math.hypot(P.x, P.z);
+  P.x += Math.sin(s)*(C.w/2 + 1); P.z += Math.cos(s)*(C.w/2 + 1); if (rr > HV_R - 6) { P.x *= (HV_R - 6)/rr; P.z *= (HV_R - 6)/rr; } P.y = 0; P.vy = 0; if (!quiet) toast(`${C.icon} ${C.name}から おりた`);
+}
+function hvCarPose(steer) { const c = hvCar; c.g.position.set(P.x, c.alt, P.z); c.g.rotation.set(0, c.rot, 0); if (c.alt > .5) { c.g.rotateX(-clamp(c.climb || 0, -1, 1)*.18); c.g.rotateZ(-steer*.22); } }
+function driveHv(dt, ix, iz) {   // ix：みぎ ひだり　iz：まえ うしろ
+  const c = hvCar, C = CARS[c.kind], max = Math.min(C.speed, 45) * (runOn || keys.ShiftLeft ? 1.3 : 1), up = !!keys.Space;
+  c.v += iz * (C.acc || 12) * 1.3 * dt; if (!iz) c.v *= Math.pow(.3, dt); c.v = clamp(c.v, -max*.4, max);
+  c.rot -= ix * dt * 1.9 * (c.alt > 1 ? Math.max(.6, clamp(Math.abs(c.v)/5, 0, 1)) * (c.v < -.5 ? -1 : 1) : clamp(c.v/5, -1, 1));
+  c.climb = (c.climb || 0) + ((up ? 1 : c.alt > 0 ? -.45 : 0) - (c.climb || 0)) * Math.min(1, dt*4); c.alt = clamp(c.alt + c.climb*13*dt, 0, HV_UP); if (c.alt <= 0 && !up) c.climb = 0;
+  let nx = P.x + Math.sin(c.rot)*c.v*dt, nz = P.z + Math.cos(c.rot)*c.v*dt; const rr = Math.hypot(nx, nz), R = HV_R - 4;
+  if (rr > R) { nx *= R/rr; nz *= R/rr; c.v *= Math.pow(.2, dt); }
+  if (c.alt < 24 && Math.abs(nx - HV_CASTLE.x) < 13.6 && Math.abs(nz - HV_CASTLE.z) < 6.6) { nx = P.x; nz = P.z; if (Math.abs(nx - HV_CASTLE.x) < 13.6 && Math.abs(nz - HV_CASTLE.z) < 6.6) nz = nz < HV_CASTLE.z ? HV_CASTLE.z - 6.7 : HV_CASTLE.z + 6.7; c.v *= -.2; }   // おしろ
+  P.x = nx; P.z = nz; P.y = c.alt; P.vy = 0; P.onGround = true; P.swim = false; P.face = c.rot; hvCarPose(ix);
+  for (const w of c.g.userData.wheels) w.rotation.x += c.v*dt/.42;
+  if (c.g.userData.rotor) c.g.userData.rotor.rotation.y += dt*30; if (c.g.userData.prop) c.g.userData.prop.rotation.z += dt*40;
+}
+function hvCarCam(dt) {
+  const c = hvCar, C = CARS[c.kind], g = c.g; hero.g.visible = false; g.userData.label.visible = false;
+  if (firstPerson) { g.updateMatrixWorld(); const s = g.userData.seat, lp = clamp(pitch - .45, -.6, .6); camera.position.copy(g.localToWorld(s.clone())); return camera.lookAt(g.localToWorld(new THREE.Vector3(s.x, s.y - lp*6, s.z + 10))); }
+  if (!drag && Math.abs(c.v) > 1) { let d = c.rot + Math.PI - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d*Math.min(1, dt*2.5); }
+  const cd = camDist + C.len*.6, tgt = new THREE.Vector3(P.x, P.y + 1.6, P.z), pt = Math.max(pitch, .2);
+  camera.position.set(tgt.x + Math.sin(yaw)*Math.cos(pt)*cd, Math.max(.8, tgt.y + Math.sin(pt)*cd), tgt.z + Math.cos(yaw)*Math.cos(pt)*cd); camera.lookAt(tgt);
+}
 function heavenAct() {
+  if (hvCar) return hvCarOff();
+  if (nearHvCar()) return openHvCars();
   if (P.actCd > 0) return; P.actCd = .35; P.swing = .3;
   if (hvRide) return;
   if (hvCastle) return castleAct();
@@ -3590,13 +3648,15 @@ function updateHeaven(dt) {
   const [fx, fz] = camForward(), rx = -fz, rz = fx, mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
   const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft ? 1.6 : 1) * ageSpd(), moving = Math.hypot(mx, mz) > .05;
   let nx = P.x + mx*speed*dt, nz = P.z + mz*speed*dt;
-  if (moving) { const want = Math.atan2(mx, mz); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d*Math.min(1, dt*12); }
+  if (moving && !hvCar) { const want = Math.atan2(mx, mz); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d*Math.min(1, dt*12); }
   if (hvCastle) { nx = clamp(nx, CS.x - CS.hw + .6, CS.x + CS.hw - .6); nz = clamp(nz, -CS.hd + .6, CS.hd - .6); }
   else if (hvHell) { const dx = nx - HL.x, dz = nz - HL.z, rr = Math.hypot(dx, dz); if (rr > HL.r) { nx = HL.x + dx*HL.r/rr; nz = HL.z + dz*HL.r/rr; } }
   else { const rr = Math.hypot(nx, nz); if (rr > HV_R) { nx *= HV_R/rr; nz *= HV_R/rr; }
     if (Math.abs(nx - HV_CASTLE.x) < 11.6 && nz > HV_CASTLE.z - 4.6 && nz < HV_CASTLE.z + 4.6) nz = nz < HV_CASTLE.z ? HV_CASTLE.z - 4.6 : HV_CASTLE.z + 4.6; }
-  P.x = nx; P.z = nz; P.vy -= 24*dt; P.y += P.vy*dt;
-  if (P.y <= 0) { P.y = 0; P.vy = 0; P.onGround = true; } else P.onGround = false;
+  if (hvCarPad.rotation) hvCarPad.rotation.y += dt*.6;
+  if (hvCar) driveHv(dt, ix, iz);
+  else { P.x = nx; P.z = nz; P.vy -= 24*dt; P.y += P.vy*dt;
+  if (P.y <= 0) { P.y = 0; P.vy = 0; P.onGround = true; } else P.onGround = false; }
   if (hvRide) rideHv(dt);
   P.walkT += dt * (moving && !hvRide ? speed*2.2 : 0); P.actCd = Math.max(0, P.actCd - dt);
   animHuman(hero, P, moving && !hvRide, sc, dt);
@@ -3614,7 +3674,8 @@ function updateHeaven(dt) {
     animHuman(a.h, a.B, false, 1, dt);
   }
   const fp = firstPerson; hero.visible = !fp;
-  if (fp) { const ey = P.y + 1.5*sc, lp = pitch - .45, dx = -Math.sin(yaw)*Math.cos(lp), dz = -Math.cos(yaw)*Math.cos(lp), dy = -Math.sin(lp);
+  if (hvCar) hvCarCam(dt);
+  else if (fp) { const ey = P.y + 1.5*sc, lp = pitch - .45, dx = -Math.sin(yaw)*Math.cos(lp), dz = -Math.cos(yaw)*Math.cos(lp), dy = -Math.sin(lp);
     camera.position.set(P.x + dx*.25, ey, P.z + dz*.25); camera.lookAt(P.x + dx*10, ey + dy*10, P.z + dz*10); P.face = Math.atan2(-Math.sin(yaw), -Math.cos(yaw)); }
   else { const tgt = new THREE.Vector3(P.x, P.y + 1.4*sc, P.z);
     camera.position.set(tgt.x + Math.sin(yaw)*Math.cos(pitch)*camDist, Math.max(.6, tgt.y + Math.sin(pitch)*camDist), tgt.z + Math.cos(yaw)*Math.cos(pitch)*camDist);
@@ -3622,9 +3683,9 @@ function updateHeaven(dt) {
     camera.lookAt(tgt); }
   const pk = isTouch ? "✊" : "1";
   const an = nearAngel();
-  $("#hint").innerHTML = hvCastle ? castleHint(pk) : hvHell ? hellHint(pk) : nearHvLift() ? `${pk}：🛗 じごくいき エレベーターに のる（こわいよ…）` : nearCastleDoor() ? `${pk}：🏰 きんの おしろに はいる` : hvRide ? "🎢 のりものに のっているよ… まってね" : nearFac() ? `${pk}：${nearFac().hint}` : nearBridge() ? `${pk}：🌈 にじの はしを わたって ${HOMES[S.home].name}の せかいに もどる` : an ? `${pk}：😇 てんしの ${an.name} と はなす` : nearHv(HV_SHOP) ? `${pk}：🏪 なんでも おみせ（ぜんぶ ただ！）` : nearHv(HV_FEAST) ? `${pk}：🍰 ごちそうを たべる` : nearHv(HV_GOLD) ? `${pk}：💎 たからを さがす`
+  $("#hint").innerHTML = hvCar ? `${CARS[hvCar.kind].icon} ${CARS[hvCar.kind].name} ${Math.round(Math.abs(hvCar.v)*KMH)}km/h・たかさ ${Math.round(hvCar.alt)}m　${isTouch ? "⬆️ おしっぱなし：そらへ　✊：おりる" : "スペース おしっぱなし：そらへ　1/E：おりる　V：なかから みる"}` : nearHvCar() ? `${pk}：🚗 そらとぶ くるまに のる` : hvCastle ? castleHint(pk) : hvHell ? hellHint(pk) : nearHvLift() ? `${pk}：🛗 じごくいき エレベーターに のる（こわいよ…）` : nearCastleDoor() ? `${pk}：🏰 きんの おしろに はいる` : hvRide ? "🎢 のりものに のっているよ… まってね" : nearFac() ? `${pk}：${nearFac().hint}` : nearBridge() ? `${pk}：🌈 にじの はしを わたって ${HOMES[S.home].name}の せかいに もどる` : an ? `${pk}：😇 てんしの ${an.name} と はなす` : nearHv(HV_SHOP) ? `${pk}：🏪 なんでも おみせ（ぜんぶ ただ！）` : nearHv(HV_FEAST) ? `${pk}：🍰 ごちそうを たべる` : nearHv(HV_GOLD) ? `${pk}：💎 たからを さがす`
     : nearHv(HV_MERRY) ? `${pk}：🎠 メリーゴーランドに のる` : nearFount() ? `${pk}：⛲ ひかりの いずみで げんきに なる` : nearHvTree() ? `${pk}：🪓 てんごくの 木を きる`
-    : "😇 てんごく：♨️おんせん・🎡かんらんしゃ・🎢ジェットコースター・🤸トランポリン・🍦アイス・🎆はなび・💆マッサージ・🛝すべりだい・🏪なんでも おみせ・🍰ごちそう・💎たから・🎠・🛗じごくいき が あるよ。もらった ものは 🌈にじの はしから もって かえれる";
+    : "😇 てんごく：🚗そらとぶ くるま・♨️おんせん・🎡かんらんしゃ・🎢ジェットコースター・🤸トランポリン・🍦アイス・🎆はなび・💆マッサージ・🛝すべりだい・🏪なんでも おみせ・🍰ごちそう・💎たから・🎠・🛗じごくいき が あるよ。もらった ものは 🌈にじの はしから もって かえれる";
   renderInfo();
 }
 
@@ -3858,7 +3919,7 @@ function spotFree(x, z) {
 }
 function emergencyEscape() {
   if (!running) return;
-  if (inside === HEAVEN) { hvCastle ? exitCastle() : null; P.x = 0; P.z = 6; P.y = 0; P.vy = 0; return toast("🆘 きんきゅう だっしゅつ！ ⛲ いずみの まえに でたよ"); }
+  if (inside === HEAVEN) { hvCarOff(true); hvCastle ? exitCastle() : null; P.x = 0; P.z = 6; P.y = 0; P.vy = 0; return toast("🆘 きんきゅう だっしゅつ！ ⛲ いずみの まえに でたよ"); }
   if (inside === MOON) { P.x = MOON_SP.rocket.x; P.z = MOON_SP.rocket.z + 5; P.y = moonH(P.x, P.z); P.vy = 0; return toast("🆘 きんきゅう だっしゅつ！ 🚀 ロケットの まえに でたよ"); }
   if (inside) { if (isMansion() && floorN) { floorN = 0; colliders = floorCols(); } P.x = 0; P.z = roomDims().hd - 1.8; P.y = fBase ? fBase() : 0; P.vy = 0; return toast("🆘 きんきゅう だっしゅつ！ ドアの まえに でたよ"); }
   for (let r = 2; r <= 30; r += 1.5) for (let k = 0; k < 16; k++) { const a = k/16*6.283, x = P.x + Math.cos(a)*r, z = P.z + Math.sin(a)*r;
@@ -5278,7 +5339,7 @@ function helpHTML() {
       🗑️せかいは 「せかいを えらぶ」の 🗑️けす で けせるよ</div>
     <div class="helpsec"><b>🆕 あたらしい こと</b><br>📮ゆうびんきょく：てがみを だすと おへんじが くる　🏥くすり・かじや：くすりを もらう・つくる<br>🤒びょうき・🤕けが：🛏️ベッドで ねるか くすり（3）で なおる　📱スマホ：おみせで かう・クラフトで つくる（P）<br>🎅サンタは ごご4じ〜あさ6じに せかいの こどもに 🎁を とどける　😇てんごくの 🏰おしろに はいれる</div>
     <div class="helpsec"><b>🎅 サンタ・🎄サンタ村</b><br>しょくぎょうで 🎅サンタを えらぶと うまれた ときから サンタさん！ そらで なんども ジャンプすると とべるよ<br>🎁プレゼントを もって むらの ひとに はなすと わたせる（🪙コイン。サンタは 2ばい）<br>ちずの 🎄が サンタ村（ひがしの ゆきの ほう）。🧸おもちゃこうぼうで 🎁が つくれる・サンタさんも いるよ</div>
-    <div class="helpsec"><b>😇 てんごく</b><br>いえの ちかくの「てんごくの もん」（ちずの 😇）を くぐると いつでも いける。たおれた ときも「てんごくに いく」か「この せかいで また あそぶ」を えらべる。てんごくは なんでも ある さいこうの ところ：🏪なんでも おみせ（ぜんぶ ただ）・🍰ごちそう・💎たからの やま・🎠メリーゴーランド・⛲ひかりの いずみ・😇てんし。もらった ものは もって かえれるよ。🌈にじの はしで 1：もとの せかいに もどる</div>
+    <div class="helpsec"><b>😇 てんごく</b><br>いえの ちかくの「てんごくの もん」（ちずの 😇）を くぐると いつでも いける。たおれた ときも「てんごくに いく」か「この せかいで また あそぶ」を えらべる。🚗そらとぶ くるま のりばで くるまに のると、スペース（⬆️）で そらを とべる。てんごくは なんでも ある さいこうの ところ：🏪なんでも おみせ（ぜんぶ ただ）・🍰ごちそう・💎たからの やま・🎠メリーゴーランド・⛲ひかりの いずみ・😇てんし。もらった ものは もって かえれるよ。🌈にじの はしで 1：もとの せかいに もどる</div>
     <div class="helpsec"><b>🏰 おやしき</b><br>おやしきは ひろい 3かいだて＋おくじょう！ なかの ひだりおくの 🛗エレベーター、みぎおくの 🪜かいだんで 1（✊）：2かい（しんしつ）・3かい（あそびべや）・🌤️おくじょうへ</div>
     <div class="helpsec"><b>🚽🛁 いえの なか</b><br>E で いえに はいって、🚽トイレや 🛁おふろの まえで 1（✊）<br>🍳だいどころ（キッチン）で りょうり・🧊れいぞうこ（1日1かい）・📝テーブル（つくえ）で しゅくだい</div>
     <div class="helpsec"><b>🚗 じどうしゃ</b><br>🚙くるまやさんで かう（🪙）か つくる（ざいりょう）。くるまの ちかくで 1（✊）：のる・おりる<br>${isTouch ? "スティック：すすむ・まがる　⬆️：クラクション（おしっぱなしで ブレーキ・🚁は のぼる）　🏃：はやく　👀：くるまの なかから みる　🗺️：ちずを おすと じどう うんてん" : "W/S：すすむ・バック　A/D：まがる　スペース：ブレーキ・クラクション　V（👀）：くるまの なかから みる　🗺️：ちずを クリックで じどう うんてん"}</div>
@@ -5383,11 +5444,16 @@ function showTitle() {
       <button class="tbtn chat" id="tChat">💬 チャット<small>ともだちと おはなし</small></button>
       <button class="tbtn surv" id="tSurv">⚔️ ルミテリア サバイバー<small>てきを たおして コインを かせごう！</small></button>
       <button class="tbtn help" id="tHelp">❓ そうさの ヘルプ</button>
+      <button class="tbtn hosi" id="tHosi">⭐ ほしかけサバイバー<small>いつでも あそべるよ</small></button>
+      <button class="tbtn author" id="tAuthor">✉️ さくしゃと チャット<small>「こうしてほしいな」を おくろう</small></button>
+      <button class="tbtn set" id="tSet">⚙️ せってい<small>おんりょう・もんだい など</small></button>
       <button class="tbtn help" id="tIdea">💡 いけんばこ<small>「こうしてほしい」を おしえてね</small></button>
     </div></div>`);
   $("#tIdea").onclick = () => openIdeaBox(showTitle, true);
   $("#tProf").onclick = () => showProfile(false, showTitle);
   $("#tHelp").onclick = showHelpTitle;
+  $("#tHosi").onclick = () => { location.href = "rpg.html"; };
+  $("#tAuthor").onclick = openAuthor; $("#tSet").onclick = () => LumiSet.open();
   $("#tSurv").onclick = () => { location.href = "survivor.html"; };
   $("#tStart").onclick = showSlots;
   $("#tChat").onclick = () => openChat();
@@ -6340,8 +6406,9 @@ function mpPeer(m) {
   const p = { ...m, h, B:body(), tx:0, ty:0, tz:0, tf:0, mv:false, in:true, seen:false }; mp.peers.set(m.no, p); return p;
 }
 function mpDropPeer(no) { const p = mp?.peers.get(no); if (!p) return; scene.remove(p.h.g); mp.peers.delete(no); }
+const mpVoice = () => { const m = mp; LumiVoice.join({ me:profile.no, send:(to, d) => { if (mp === m) mpSend({ t:"rtc", ...(to ? { to } : {}), d }); } }); };   // 🎙️ じどうで つうわ
 function mpClose(why) {
-  if (!mp) return; const m = mp; mp = null;
+  if (!mp) return; const m = mp; mp = null; LumiVoice.leave(true);
   for (const p of m.peers.values()) scene.remove(p.h.g);
   try { m.ws.onclose = null; m.ws.close(); } catch(e) {}
   if (why) toast(why);
@@ -6358,11 +6425,12 @@ function mpOpen(host, onWelcome) {
   return true;
 }
 function mpOn(d, onWelcome) {
-  if (d.t === "welcome") { mp.ok = true; d.members.forEach(mpPeer); onWelcome?.(d); return; }
+  if (d.t === "welcome") { mp.ok = true; d.members.forEach(mpPeer); onWelcome?.(d); mpVoice(); return; }
+  if (d.t === "rtc") return LumiVoice.on(d.from, d.d);
   if (d.t === "closed") { const wasGuest = !mp.host; mpClose(`👫 ${esc(d.why || "へやが とじたよ")}`); if (wasGuest && running) { S = null; showTitle(); } else if (wasGuest) showTitle(); return; }
   if (d.t === "join") { mpPeer(d.m); toast(`👫 ${esc(d.m.icon)} ${esc(d.m.nick)} が ${mp.host ? "あそびに きたよ！" : "きたよ！"}`);
     if (mp.host && S) { save(); mpSend({ t:"snap", to:d.m.no, s:store.get(slotKey(S.slot)) }); } return; }
-  if (d.t === "leave") { const p = mp.peers.get(d.no); if (p) toast(`👋 ${esc(p.nick)} が かえったよ`); mpDropPeer(d.no); return; }
+  if (d.t === "leave") { const p = mp.peers.get(d.no); if (p) toast(`👋 ${esc(p.nick)} が かえったよ`); mpDropPeer(d.no); LumiVoice.drop(d.no); return; }
   if (d.t === "snap" && !mp.host && !running) { mpGuestStart(d.s); return; }
   if (!running || !S) return;
   const p = mp.peers.get(d.from) || (d.from ? mpPeer({ no:d.from, nick:"ともだち", icon:"🙂" }) : null);
@@ -6440,6 +6508,10 @@ async function chatCall(body) {
 const chatDone = () => { clearInterval(chatIv); chatRoom = null; if (running) closeMenu(); else showTitle(); };
 const chatNG = e => `<h2>💬 チャット</h2><p>${e?.message === "noprof" ? "👤 さきに タイトルで プロフィールを つくってね（ルミテリア ばんごうが いるよ）" : (LUMI_CHAT_URL ? "📡 チャットに つながらなかったよ。インターネットを たしかめて、もういちど ためしてね。" : "📡 チャットは パソコンの ルミテリア サーバー（serve.py）で ひらいている ときだけ つかえるよ。<br>おうちの ひとに きいてみてね。")}</p><p style="text-align:center"><button data-close>とじる</button></p>`;
 const chatRule = `<div class="profrule">⚠️ <b>チャットの やくそく</b>：ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかない／いやな ことばは つかわない／しらない ひとの しんせいは OK しない／📞 つうわでも おなじ。いやな きもちに なったら すぐ きって、おうちの ひとに はなそう</div>`;
+async function openAuthor() {   // ✉️ さくしゃとの チャット（ともだち しんせい なしで だれでも）
+  try { const r = await chatCall({ op:"author" }); if (!r.ok) return openChat(r.err || "うまく いかなかったよ"); openRoom(r.room); }
+  catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; }
+}
 async function openChat(msg = "") {
   clearInterval(chatIv); chatRoom = null;
   let d; try { d = await chatCall({ op:"hello" }); } catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; return; }
@@ -6448,15 +6520,17 @@ async function openChat(msg = "") {
   openMenu(`<h2>💬 チャット</h2>${chatRule}
     <p class="stat">🔢 じぶんの ばんごう：<b>${esc(profile.no)}</b>（ともだちに おしえてね）</p>
     ${msg ? `<p class="perr">${esc(msg)}</p>` : ""}
+    ${d.author ? "" : `<button id="chAuthor" style="width:100%;margin:6px 0">✉️ さくしゃと チャット<br><small>「こういうふうに してほしいな」を おくってね</small></button>`}
     <h3>➕ ともだち しんせい（あいての ばんごうを いれる）</h3>
     <p style="display:flex;gap:6px"><input id="chNo" type="text" maxlength="17" placeholder="LM-0000-0000" style="flex:1"><button id="chReq">しんせい</button></p>
     ${d.incoming.length ? `<h3>📨 とどいた しんせい</h3>` + d.incoming.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.from)}</small></div><button data-ok="${r.id}">✅ OK</button><button data-ng="${r.id}">ことわる</button></div>`).join("") : ""}
     ${d.outgoing.length ? `<h3>⏳ OK を まっている</h3>` + d.outgoing.map(r => `<div class="row"><span class="ic">${esc(r.who.icon)}</span><div class="grow"><b>${esc(r.who.nick)}</b><small>${esc(r.to)}・まってるよ</small></div><button data-cancel="${r.id}">とりけす</button></div>`).join("") : ""}
-    <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${esc(r.name)}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? `${esc(r.last.t).slice(0, 24)}${r.last.at ? `　🕐 ${chatWhen(r.last.at)}` : ""}` : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
+    <h3>💬 チャット</h3>${d.rooms.length ? d.rooms.map(r => `<div class="row"><span class="ic">${r.group ? "👨‍👩‍👧" : esc(r.members[0]?.icon || "🙂")}</span><div class="grow"><b>${r.author && d.author ? "✉️ " : ""}${esc(r.name)}${r.mute ? " 🚫" : ""}</b><small>${r.group ? `${r.members.length + 1}にん・` : ""}${r.last ? `${esc(r.last.t).slice(0, 24)}${r.last.at ? `　🕐 ${chatWhen(r.last.at)}` : ""}` : "まだ メッセージは ないよ"}</small></div><button data-room="${r.id}">ひらく</button></div>`).join("") : `<p class="note">ともだちに なると チャットが できるよ</p>`}
     <h3>👫 ともだち（${fr.length}にん）</h3>${fr.map(f => `<label class="row"><span class="ic">${esc(f.icon)}</span><div class="grow"><b>${esc(f.nick)}</b><small>${esc(f.no)}</small></div><input type="checkbox" data-gm="${esc(f.no)}"><button data-open="${esc(f.no)}" aria-label="チャット">💬</button><button data-call="${esc(f.no)}" aria-label="つうわ">📞</button></label>`).join("") || `<p class="note">まだ いないよ</p>`}
     ${fr.length >= 2 ? `<h3>👨‍👩‍👧 グループチャットを つくる</h3><p class="note">うえで ☑️ ともだちを 2にん いじょう えらんでね</p><p style="display:flex;gap:6px"><input id="chGn" type="text" maxlength="16" placeholder="グループの なまえ" style="flex:1"><button id="chGrp">つくる</button></p>` : ""}
     <p style="text-align:center;margin-top:14px"><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const run = async (body, after) => { try { const r = await chatCall(body); if (!r.ok) return openChat(r.err || "うまく いかなかったよ"); after ? after(r) : openChat(); } catch (e) { openMenu(chatNG(e), "chat"); screen.querySelector("[data-close]").onclick = chatDone; } };
+  if ($("#chAuthor")) $("#chAuthor").onclick = openAuthor;
   $("#chReq").onclick = () => { const v = $("#chNo").value.trim().toUpperCase().replace(/[^0-9A-Z-]/g, ""); if (!/^LM-\d{4}(-\d{4}){1,2}$/.test(v)) return openChat("ばんごうは LM-0000-0000 の かたちで いれてね"); run({ op:"request", to:v }, () => openChat("📨 しんせいを おくったよ！ あいてが ルミテリアを ひらいて OK したら チャットが できるよ")); };
   screen.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ok, yes:true }, r => openRoom(r.room)));
   screen.querySelectorAll("[data-ng]").forEach(b => b.onclick = () => run({ op:"answer", id:b.dataset.ng, yes:false }));
@@ -6464,7 +6538,7 @@ async function openChat(msg = "") {
   screen.querySelectorAll("[data-room]").forEach(b => b.onclick = () => openRoom(b.dataset.room));
   screen.querySelectorAll("[data-open]").forEach(b => b.onclick = e => { e.preventDefault(); run({ op:"open", to:b.dataset.open }, r => openRoom(r.room)); });
   screen.querySelectorAll("[data-call]").forEach(b => b.onclick = e => { e.preventDefault(); callStart(fr.find(f => f.no === b.dataset.call)); });
-  if (fr.length && callOff === "nofriend") callOff = false;
+  LumiCall.friends(fr.length);
   $("#chGrp")?.addEventListener("click", () => { const mem = [...screen.querySelectorAll("[data-gm]:checked")].map(x => x.dataset.gm); run({ op:"group", name:$("#chGn").value, members:mem }, r => openRoom(r.room)); });
   screen.querySelector("[data-close]").onclick = chatDone;
   chatIn = d.incoming.length;
@@ -6549,19 +6623,23 @@ async function openRoom(id) {
     const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 20;
     let lastDay = "";
     const html = (d.msgs || []).map(m => { const day = chatDay(m.at), sep = day && day !== lastDay ? `<p style="text-align:center;margin:10px 0 4px"><span style="background:#0003;color:#fff;border-radius:10px;padding:2px 10px;font-size:12px">📅 ${day}</span></p>` : ""; lastDay = day || lastDay;
-      return sep + `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};align-items:flex-end;gap:4px;margin:4px 0">${m.me ? chatTimeTag(m.at) : ""}<div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002;color:#222">${m.me ? "" : `<small style="color:#556">${esc(m.icon)} ${esc(m.nick)}</small><br>`}${m.p ? `<button data-p="${esc(m.p)}" aria-label="しゃしんを おおきく みる" style="display:block;width:200px;max-width:100%;height:150px;padding:0;border:0;border-radius:8px;overflow:hidden;background:#dde6ef;color:#445">📷 よみこみちゅう…</button>` : m.g ? giftHTML(m) : esc(m.t)}</div>${m.me ? "" : chatTimeTag(m.at)}</div>`; }).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
+      return sep + `<div style="display:flex;justify-content:${m.me ? "flex-end" : "flex-start"};align-items:flex-end;gap:4px;margin:4px 0">${m.me ? chatTimeTag(m.at) : ""}<div style="max-width:75%;background:${m.me ? "#c8f7c5" : "#fff"};border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px #0002;color:#222">${m.me ? "" : `<small style="color:#556">${esc(m.icon)} ${esc(m.nick)}</small><br>`}${m.p ? `<button data-p="${esc(m.p)}" aria-label="しゃしんを おおきく みる" style="display:block;width:200px;max-width:100%;height:150px;padding:0;border:0;border-radius:8px;overflow:hidden;background:#dde6ef;color:#445">📷 よみこみちゅう…</button>` : m.g ? giftHTML(m) : esc(m.t)}${m.l === "hosikake" ? `<br><a href="rpg.html" style="display:inline-block;margin-top:6px;padding:10px 14px;border-radius:12px;background:linear-gradient(#ffe766,#ffb21f);color:#3a2200;font-weight:bold;text-decoration:none">⭐ ほしかけサバイバーを ひらく</a>` : ""}</div>${m.me ? "" : chatTimeTag(m.at)}</div>`; }).join("") || `<p class="note" style="text-align:center">はじめての メッセージを おくろう！</p>`;
     if (list._html !== html) { list._html = html; list.innerHTML = html; photoFill(list, id);
       list.querySelectorAll("[data-gift]").forEach(b => b.onclick = async () => { b.disabled = true;
         try { const r = await chatCall({ op:"claim", room:id, id:b.dataset.gift }); toast(r.ok ? `🎁 ${giftName(r)} を もらった！${giftGet(r.k, r.n)}` : r.err || "うけとれなかったよ"); draw(); } catch (e) { b.disabled = false; toast("📡 うけとれなかったよ"); } }); }
-    $("#chCall").hidden = r.group || !r.members[0]; $("#chCall").onclick = () => callStart(r.members[0]);
-    $("#chGift").hidden = r.group; $("#chGift").onclick = () => openGift(id, r.name, draw);
+    $("#chPh").hidden = !!r.author; $("#chNote").hidden = !r.author || d.author; $("#chAdm").hidden = !r.author || !d.author; $("#chMute").textContent = r.mute ? "🔔 また うけとる" : "🚫 この ひとを とめる";
+    $("#chCall").hidden = r.group || r.author || !r.members[0]; $("#chCall").onclick = () => callStart(r.members[0]);
+    $("#chGift").hidden = r.group || r.author; $("#chGift").onclick = () => openGift(id, r.name, draw);
     if (atBottom || !list.dataset.init) { list.scrollTop = list.scrollHeight; list.dataset.init = 1; }
     $("#chTitle").textContent = `${r.group ? "👨‍👩‍👧" : "💬"} ${r.name}${r.group ? `（${r.members.map(m => m.nick).join("・")}）` : ""}`;
   };
-  openMenu(`<h2 id="chTitle">💬</h2><div id="chMsgs" style="height:46vh;overflow:auto;background:#eef4fb;border-radius:12px;padding:8px"></div>
+  openMenu(`<h2 id="chTitle">💬</h2><div id="chNote" class="profrule" hidden>✏️ <b>「こういうふうに してほしいな」と おもったことを おくってね！</b><br>ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかないでね</div>
+    <p id="chAdm" hidden><button id="chLink">⭐ ほしかけの ボタンを おくる</button><button id="chMute">🚫</button></p><div id="chMsgs" style="height:46vh;overflow:auto;background:#eef4fb;border-radius:12px;padding:8px"></div>
     <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><button id="chGift" aria-label="おくりものを おくる" hidden>🎁</button><button id="chCall" aria-label="つうわする" hidden>📞</button><input id="chFile" type="file" accept="image/*" hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
     <p style="display:flex;justify-content:space-between"><button data-back>← チャット いちらん</button><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const send = async () => { const t = $("#chTx").value.trim(); if (!t) return; $("#chTx").value = ""; try { const r = await chatCall({ op:"send", room:id, text:t }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 おくれなかったよ"); } draw(); };
+  const adm = op => async () => { try { const r = await chatCall({ op, room:id }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 うまく いかなかったよ"); } draw(); };
+  $("#chLink").onclick = adm("alink"); $("#chMute").onclick = adm("amute");
   $("#chPh").onclick = () => $("#chFile").click();
   $("#chFile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     let data; try { data = await photoShrink(f); } catch (err) { return toast("📷 この しゃしんは つかえないよ"); }
@@ -6574,106 +6652,15 @@ async function chatPing() {   // 📨 しんせい・あたらしい メッセ�
   if ((!running && !LUMI_CHAT_URL) || chatOK === false || !profile?.no || menuKind === "chat") return;
   try { const d = await chatCall({ op:"hello" });
     if (d.incoming.length > chatIn) toast("📨 ともだち しんせいが きたよ！（タイトルの 💬チャット で みてね）"); chatIn = d.incoming.length;
-    if (callOff === "nofriend" && d.friends?.length) callOff = false;
+    LumiCall.friends(d.friends?.length);
     for (const r of d.rooms) { if (chatSeen[r.id] == null) chatSeen[r.id] = r.count; else if (r.count > chatSeen[r.id] && r.last && r.last.from !== profile.no) { toast(`💬 ${esc(r.name)}：${esc(r.last.t).slice(0, 30)}`); chatSeen[r.id] = r.count; } }
   } catch (e) { chatOK = false; }
 }
 setInterval(chatPing, 20000); setTimeout(chatPing, 2500);
 
-// ====== 📞 つうわ（ともだちと こえで はなす。こえは たんまつ どうしで ちょくせつ おくって、どこにも のこさない） ======
-let call = null, callOff = false, callBusy = false, callLast = "";   // call: { id, no, nick, icon, st:"out"|"in"|"join"|"on", pc, mic, au, t0, ... }
-const callApi = b => chatCall({ op:"call", ...b });
-const callBox = document.createElement("div"); callBox.id = "callBox"; callBox.setAttribute("role", "dialog"); callBox.setAttribute("aria-label", "つうわ"); callBox.hidden = true;
-callBox.style.cssText = "position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:99998;background:#14243bf2;color:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 6px 24px #0007;align-items:center;gap:10px;max-width:94vw;box-sizing:border-box";
-document.body.append(callBox);
-for (const ev of ["pointerdown", "touchstart", "mousedown", "keydown"]) callBox.addEventListener(ev, e => e.stopPropagation());
-function callDraw() {
-  const c = call; callBox.hidden = !c; callBox.style.display = c ? "flex" : "none"; if (!c) return;
-  const btn = (k, t, bg) => `<button data-cl="${k}" style="background:${bg};color:#fff;border:0;border-radius:14px;padding:10px 14px;font-weight:bold;white-space:nowrap">${t}</button>`;
-  callBox.innerHTML = `<span style="font-size:28px">${esc(c.icon)}</span><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nick)}</b><small id="callSt" aria-live="polite"></small></div>`
-    + (c.st === "in" ? btn("yes", "📞 でる", "#1d9a4b") + btn("no", "ことわる", "#c0392b") : (c.st === "on" ? btn("mute", c.mute ? "🔇 オフ" : "🎤 オン", c.mute ? "#8a5a00" : "#33506f") : "") + btn("end", "きる", "#c0392b"));
-  callBox.querySelectorAll("[data-cl]").forEach(b => b.onclick = () => { b.blur(); ({ yes:callAnswer, no:() => { callApi({ a:"no", id:c.id }).catch(() => {}); callStop(); }, end:() => callStop("📞 つうわを おわったよ"),
-    mute:() => { c.mute = !c.mute; c.mic?.getAudioTracks().forEach(t => t.enabled = !c.mute); callDraw(); } })[b.dataset.cl](); });
-  callTick();
-}
-function callTick() {
-  const c = call, el = c && callBox.querySelector("#callSt"); if (!el) return;
-  const s = c.t0 ? Math.floor((Date.now() - c.t0) / 1000) : 0;
-  const t = c.st === "in" ? "📞 でんわが きたよ！" : c.st === "out" ? "よびだしちゅう…" : c.st === "join" ? "つないでいるよ…" : `${c.lost ? "📡 でんぱが よわいよ" : "はなしちゅう"} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  if (el.textContent !== t) el.textContent = t;
-}
-function callRing(c) {   // 🔔 よびだし おん
-  try { c.ac ||= new (window.AudioContext || window.webkitAudioContext)(); const n = c.ac.currentTime;
-    for (const [f, d] of c.st === "in" ? [[784, 0], [988, .18], [784, .36], [988, .54]] : [[440, 0]]) { const o = c.ac.createOscillator(), g = c.ac.createGain(), L = c.st === "in" ? .15 : .7; o.frequency.value = f; g.gain.setValueAtTime(.08, n + d); g.gain.linearRampToValueAtTime(0, n + d + L); o.connect(g).connect(c.ac.destination); o.start(n + d); o.stop(n + d + L); }
-  } catch(e) {}
-}
-function callSet(st) { const c = call; if (!c) return; c.st = st; clearInterval(c.ringIv); if (st === "in" || st === "out") { callRing(c); c.ringIv = setInterval(() => callRing(c), 2500); } callDraw(); }
-function callStop(msg) {   // きる・かたづける（マイクも かならず とめる）
-  const c = call; call = null; if (!c) return;
-  clearInterval(c.iv); clearInterval(c.ringIv); clearInterval(c.tickIv); clearTimeout(c.joinT); c.mic?.getTracks().forEach(t => t.stop());
-  if (c.id && c.st !== "in") callApi({ a:"end", id:c.id }).catch(() => {});
-  try { if (c.dc?.readyState === "open") c.dc.send("bye"); } catch(e) {}
-  const pc = c.pc; setTimeout(() => { try { pc?.close(); } catch(e) {} }, 300);
-  if (c.au) c.au.srcObject = null; try { c.ac?.close(); } catch(e) {}
-  callDraw(); if (msg) toast(msg);
-}
-async function callMic(c) {
-  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw new Error("nomic");
-  const st = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true } }).catch(() => { throw new Error("nomic"); });
-  if (call !== c) { st.getTracks().forEach(t => t.stop()); throw new Error("gone"); }
-  c.mic = st;
-}
-function callPeer(c) {
-  const pc = c.pc = new RTCPeerConnection({ iceServers:[{ urls:"stun:stun.cloudflare.com:3478" }] });
-  c.mic.getTracks().forEach(t => pc.addTrack(t, c.mic));
-  c.au = new Audio(); c.au.autoplay = true; pc.ontrack = e => { c.au.srcObject = e.streams[0] || new MediaStream([e.track]); c.au.play().catch(() => {}); };
-  c.dc = pc.createDataChannel("s", { negotiated:true, id:0 }); c.dc.onmessage = e => { if (e.data === "bye" && call === c) callStop("📞 つうわが おわったよ"); };
-  pc.onconnectionstatechange = () => { if (call !== c) return; const s = pc.connectionState;
-    if (s === "connected") { clearTimeout(c.joinT); c.lost = false; if (!c.t0) { c.t0 = Date.now(); c.tickIv = setInterval(callTick, 1000); callSet("on"); } else callTick(); }
-    else if (s === "disconnected") { c.lost = true; callTick(); }
-    else if (s === "failed") callStop(c.t0 ? "📡 つうわが きれちゃった" : "📡 つながらなかったよ。Wi-Fi を かえて ためしてね"); };
-}
-const callJoin = c => { callSet("join"); c.joinT = setTimeout(() => { if (call === c && !c.t0) callStop("📡 つながらなかったよ。Wi-Fi を かえて ためしてね"); }, 20000); };
-const callIce = pc => pc.iceGatheringState === "complete" ? null : new Promise(r => { const t = setTimeout(r, 2500); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }); });
-const callErr = (c, e) => { if (call === c) callStop(e?.message === "nomic" ? "🎤 マイクが つかえないよ。ブラウザの せっていで マイクを ゆるしてね" : e?.message === "http" ? "📞 つうわは いま じゅんびちゅうだよ" : e?.say || "📡 つうわを はじめられなかったよ"); };
-async function callStart(f) {   // かける
-  if (call) return toast("📞 いま つうわちゅうだよ");
-  const c = call = { no:f.no, nick:f.nick, icon:f.icon }; callSet("out");
-  try {
-    await callMic(c); callPeer(c); await c.pc.setLocalDescription(await c.pc.createOffer()); await callIce(c.pc); if (call !== c) return;
-    const r = await callApi({ a:"ring", to:c.no, sdp:c.pc.localDescription.sdp });
-    if (!r.ok) throw Object.assign(new Error("say"), { say:esc(r.err || "") });
-    c.id = r.id; if (call !== c) return void callApi({ a:"end", id:c.id }).catch(() => {});
-    c.iv = setInterval(async () => {
-      if (c.chk) return; c.chk = true; let k; try { k = await callApi({ a:"check", id:c.id }); } catch(e) {} c.chk = false;
-      if (call !== c || !k || c.st !== "out" || k.st === "ring") return;
-      clearInterval(c.iv);
-      if (k.st === "ok" && k.sdp) { callJoin(c); return c.pc.setRemoteDescription({ type:"answer", sdp:k.sdp }).catch(e => callErr(c, e)); }
-      callStop(k.st === "busy" ? `📞 ${esc(c.nick)}は ほかの ひとと はなしているよ` : k.st === "no" ? `📞 ${esc(c.nick)}は いま でられないみたい` : `📞 ${esc(c.nick)}は でなかったよ。また あとで かけてね`);
-    }, 2000);
-  } catch (e) { callErr(c, e); }
-}
-async function callAnswer() {   // でる
-  const c = call; if (!c || c.st !== "in") return; clearInterval(c.iv); callJoin(c); clearTimeout(c.joinT);
-  try {
-    await callMic(c); callPeer(c); await c.pc.setRemoteDescription({ type:"offer", sdp:c.offer }); await c.pc.setLocalDescription(await c.pc.createAnswer()); await callIce(c.pc); if (call !== c) return;
-    const r = await callApi({ a:"answer", id:c.id, sdp:c.pc.localDescription.sdp }); if (call !== c) return;
-    if (!r.ok) throw Object.assign(new Error("say"), { say:"📞 つうわは もう きれていたよ" });
-    callJoin(c);
-  } catch (e) { callErr(c, e); }
-}
-async function callPoll() {   // かかって きたか みる（ともだちが いる ひと だけ・がめんを みている とき だけ）
-  if (callOff || callBusy || !profile?.no || document.hidden) return; callBusy = true;
-  try { const d = await callApi({ a:"poll" }), i = d.in; if (d.ok && !d.friends) callOff = "nofriend";
-    if (i && i.id !== callLast) { callLast = i.id;
-      if (call) callApi({ a:"no", id:i.id, busy:true }).catch(() => {});
-      else { const c = call = { id:i.id, no:i.from, nick:i.nick, icon:i.icon, offer:i.offer }; callSet("in");
-        c.iv = setInterval(async () => { let k; try { k = await callApi({ a:"check", id:c.id }); } catch(e) { return; } if (call === c && c.st === "in" && k.st !== "ring") callStop(`📞 ${esc(c.nick)}から でんわが あったよ`); }, 3000); } }
-  } catch (e) { if (e?.message === "http") callOff = "server"; }   // サーバーが まだ つうわに たいおう していない
-  callBusy = false;
-}
-setInterval(callPoll, 7000); setTimeout(callPoll, 4000);
-addEventListener("pagehide", () => { if (call) callStop(); });
+// ====== 📞 つうわ（なかみは lumi-call.js） ======
+LumiCall.init({ me:() => profile, api:chatCall, toast });
+const callStart = f => LumiCall.start(f);
 
 // =====================================================================
 // ✨ ついか２：👕コスチュームばこ・🐋うみの いきもの・😇てんごくへ いく むらの ひと・
@@ -7468,7 +7455,7 @@ function updateMoon(dt) {
   renderInfo();
 }
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
-window.__dbg.ex = { get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
+window.__dbg.ex = { get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
 </script>
 </body>

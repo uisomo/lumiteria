@@ -4,7 +4,7 @@ const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
-const MAX_SDP = 16000, RING_MS = 60000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん
+const MAX_SDP = 16000, RING_MS = 30000, SEEN_MS = 25000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん（30びょう）・「いま ひらいている」と みなす じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 const cors = origin => ({
@@ -89,8 +89,8 @@ export class Room {
 const clean = (t, n) => String(t ?? "").replace(/</g, "＜").replace(/>/g, "＞").trim().slice(0, n);
 
 export class Chat {
-  constructor(state) {
-    this.st = state.storage;
+  constructor(state, env) {
+    this.st = state.storage; this.author = String(env?.AUTHOR_NO || ""); this.seen = {}; this.born = Date.now();   // author：さくしゃの ばんごう（wrangler secret。コードには かかない）
     state.blockConcurrencyWhile(async () => {
       this.c = (await this.st.get("meta")) || {};
       for (const k of ["users", "reqs", "friends", "rooms"]) this.c[k] ||= k === "users" || k === "rooms" ? {} : [];
@@ -124,6 +124,7 @@ export class Chat {
       const to = String(j.to || "");
       if (!fr.includes(to)) return done(fail("ともだちに なってから つうわできるよ"));
       if (!okSdp) return done(fail("つうわを はじめられなかったよ"));
+      if (now - (this.seen[to] || 0) > SEEN_MS && now - this.born > SEEN_MS) return done(fail("あいては いま ルミテリアを ひらいていないよ。ひらいている ときに かけてね"));
       if (Object.values(all).some(c => c.from === to && c.to === me && c.st === "ring")) return done(fail("いま その ともだちから でんわが きているよ！"));
       this.rings ||= {}; const L = this.rings[me] = (this.rings[me] || []).filter(t => now - t < 60000);
       if (L.length >= 5) return done(fail("すこし まってから かけてね"));
@@ -132,7 +133,8 @@ export class Chat {
       const id = crypto.randomUUID(); all[id] = { from: me, to, offer: sdp, st: "ring", at: now }; ch = true;
       return done([200, { ok: true, id }]);
     }
-    if (j.a === "poll") {   // かかって きて いるか
+    if (j.a === "poll") {   // かかって きて いるか（ひらいている しるしにも なる）
+      this.seen[me] = now;
       const e = Object.entries(all).find(([, c]) => c.to === me && c.st === "ring" && fr.includes(c.from));
       const u = e && this.c.users[e[1].from];
       return done([200, { ok: true, friends: fr.length, in: e ? { id: e[0], from: e[1].from, nick: u?.nick || "ともだち", icon: u?.icon || "🙂", offer: e[1].offer } : null }]);
@@ -163,7 +165,7 @@ export class Chat {
     const pair = (a, b) => [a, b].sort().join("|");
     const friends = who => c.friends.filter(p => p.split("|").includes(who)).map(p => p.split("|").find(x => x !== who) || who);
     const roomFor = (a, b) => {
-      for (const [rid, r] of Object.entries(c.rooms)) if (!r.group && [...r.members].sort().join() === [a, b].sort().join()) return rid;
+      for (const [rid, r] of Object.entries(c.rooms)) if (!r.group && !r.author && [...r.members].sort().join() === [a, b].sort().join()) return rid;
       const rid = "r" + now + "-" + Object.keys(c.rooms).length;
       c.rooms[rid] = { members: [a, b], group: false, name: "", count: 0, last: null }; return rid;
     };
@@ -191,6 +193,20 @@ export class Chat {
       const to = String(j.to || "");
       if (!c.friends.includes(pair(me, to))) return fail("ともだちに なってから チャットできるよ");
       res.room = roomFor(me, to);
+    } else if (op === "author") {   // ✉️ さくしゃとの チャット：ともだち しんせい なしで だれでも（もじ だけ。しゃしん・おくりもの・つうわは なし）
+      const A = this.author; if (!NO_RE.test(A)) return fail("さくしゃとの チャットは いま じゅんびちゅうだよ");
+      if (me === A) return fail("✏️ あなたが さくしゃだよ！ みんなからの メッセージは したの いちらんに とどくよ");
+      const rid = "a:" + me;
+      if (!c.rooms[rid]) {
+        const hi = [{ from: A, t: "ようこそ！ 「こういうふうに してほしいな」と おもったことを ここに おくってね！", at: now }, { from: A, t: "⭐ ほしかけサバイバーも あそんでみてね！", l: "hosikake", at: now }];
+        await this.st.put("m:" + rid, hi);
+        c.rooms[rid] = { members: [me, A], group: false, author: true, name: "", count: hi.length, last: hi[1] };
+      }
+      res.room = rid;
+    } else if (op === "alink" || op === "amute") {   // さくしゃ だけ：⭐ ボタンを おくる ／ 🚫 とめる
+      const r = c.rooms[j.room]; if (!r || !r.author || me !== this.author) return fail("できないよ");
+      if (op === "amute") r.mute = !r.mute;
+      else { const m = { from: me, t: "⭐ ほしかけサバイバーを ひらいてみてね！", l: "hosikake", at: now }, list = await this.msgs(j.room); list.push(m); await this.st.put("m:" + j.room, list.slice(-MAX_MSGS)); r.count = (r.count || 0) + 1; r.last = m; }
     } else if (op === "group") {
       const fr = friends(me), mem = [...new Set((j.members || []).map(String))].filter(m => fr.includes(m)).slice(0, 9);
       if (mem.length < 2) return fail("グループには ともだちを 2にん いじょう えらんでね");
@@ -201,12 +217,17 @@ export class Chat {
       const r = c.rooms[j.room], t = clean(j.text, 200);
       if (!r || !r.members.includes(me) || !t) return fail("おくれなかったよ");
       const m = { from: me, t, at: now }, list = await this.msgs(j.room);
+      if (r.author && me !== this.author) {
+        if (r.mute) return fail("いまは おくれないよ");
+        if (list.filter(x => x.from === me && now - x.at < 60000).length >= 8) return fail("すこし まってから おくってね");
+        r.said = true;
+      }
       list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.st.delete("p:" + x.p);
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
     } else if (op === "photo") {   // 📷 しゃしん。へやの ひと だけが みられる。ふるいのは けす
       const r = c.rooms[j.room], data = String(j.data || "");
-      if (!r || !r.members.includes(me)) return fail("おくれなかったよ");
+      if (!r || r.author || !r.members.includes(me)) return fail("おくれなかったよ");
       if (data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail("この しゃしんは おくれないよ");
       const list = await this.msgs(j.room);
       if (list.filter(m => m.p && m.from === me && now - m.at < 60000).length >= 6) return fail("しゃしんは すこし まってから おくってね");
@@ -219,6 +240,7 @@ export class Chat {
     } else if (op === "gift") {   // 🎁 コイン・もちものを おくる（ふたりの チャットだけ）。うけとれるのは あいてが 1かい だけ
       const r = c.rooms[j.room], k = String(j.k || ""), n = Number(j.n);
       if (!r || !r.members.includes(me)) return fail("おくれなかったよ");
+      if (r.author) return fail("さくしゃには おくれないよ");
       if (r.group) return fail("おくりものは ふたりの チャットで おくってね");
       if (!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k) || !Number.isInteger(n) || n < 1 || n > (k === "coins" ? 1000000 : 99)) return fail("その かずは おくれないよ");
       const list = await this.msgs(j.room);
@@ -246,12 +268,16 @@ export class Chat {
     res.friends = friends(me).map(n => ({ ...nick(n), live: this.liveOf(n) }));
     res.incoming = c.reqs.filter(r => r.to === me && r.st === "wait").map(r => ({ ...r, who: nick(r.from) }));
     res.outgoing = c.reqs.filter(r => r.from === me && r.st === "wait").map(r => ({ ...r, who: nick(r.to) }));
-    res.rooms = Object.entries(c.rooms).filter(([, r]) => r.members.includes(me)).map(([id, r]) => {
-      const others = r.members.filter(m => m !== me).map(nick);
-      return { id, group: !!r.group, name: r.name || others[0]?.nick || "？", members: others, count: r.count || 0, last: r.last || null };
+    // さくしゃの ほんとうの ばんごうと なまえは、さくしゃとの チャットでは みせない
+    const AU = { no: "author", nick: "さくしゃ", icon: "✏️" }, hide = (r, n) => !!r.author && n === this.author && me !== n, who = (r, n) => hide(r, n) ? AU : nick(n);
+    const last = r => r.last ? { ...r.last, from: hide(r, r.last.from) ? "author" : r.last.from } : null;
+    res.author = !!this.author && me === this.author;
+    res.rooms = Object.entries(c.rooms).filter(([, r]) => r.members.includes(me) && !(r.author && me === this.author && !r.said)).map(([id, r]) => {
+      const others = r.members.filter(m => m !== me).map(n => who(r, n));
+      return { id, group: !!r.group, author: !!r.author, mute: !!r.mute && me === this.author, name: r.name || others[0]?.nick || "？", members: others, count: r.count || 0, last: last(r) };
     });
     const rr = c.rooms[j.room];
-    if (rr && rr.members.includes(me)) res.msgs = (await this.msgs(j.room)).slice(-80).map(m => ({ ...m, nick: nick(m.from).nick, icon: nick(m.from).icon, me: m.from === me }));
+    if (rr && rr.members.includes(me)) res.msgs = (await this.msgs(j.room)).slice(-80).map(m => { const w = who(rr, m.from); return { ...m, from: w.no, nick: w.nick, icon: w.icon, me: m.from === me }; });
     return [200, res];
   }
 }
