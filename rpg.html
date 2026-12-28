@@ -63,6 +63,7 @@ function resize() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; V
 addEventListener("resize", resize); resize();
 
 // ===== わざ（武器）の定義 =====
+const LV_GEMS = 2;   // けいけんちの たま なんこで レベルアップか
 const WEAPONS = {
   bolt:  { icon:"⭐", name:"ほしだま",     max:6, desc:l => l===1 ? "近くの敵に 星を 自動で うつ" : `うつ数 +1・威力アップ` },
   orbit: { icon:"🌙", name:"つきのわ",     max:6, desc:l => l===1 ? "まわりを 月が くるくる まわる" : `月の数 +1・威力アップ` },
@@ -92,7 +93,7 @@ let G; // ゲーム状態
 function newGame() {
   G = {
     t:0, kills:0, running:true, paused:false, bossSpawned:false, over:false,
-    p:{ x:0, y:0, r:14, hp:100, maxhp:100, spd:150, inv:0, face:1, lv:1, xp:0, next:5 },
+    p:{ x:0, y:0, r:14, hp:100, maxhp:100, spd:150, inv:0, face:1, lv:1, xp:0, next:LV_GEMS, pend:0 },
     weapons:{ bolt:1 }, passives:{}, cd:{},
     enemies:[], shots:[], gems:[], fx:[], texts:[], spawnAcc:0,
   };
@@ -242,7 +243,7 @@ function update(dt) {
     if (d < mag || g.pull) { g.pull = true; g.x += dx/d*420*dt; g.y += dy/d*420*dt; }
     if (d < p.r+6) { g.got = true;
       if (g.heal) { p.hp = Math.min(p.maxhp, p.hp+30); G.texts.push({ x:p.x, y:p.y-20, s:"+30", life:.8, heal:true }); }
-      else gainXp(g.v); }
+      else gainXp(); }
   }
   G.gems = G.gems.filter(g => !g.got);
   if (G.gems.length > 400) G.gems.splice(0, G.gems.length-400);
@@ -253,9 +254,9 @@ function update(dt) {
   G.texts = G.texts.filter(t => t.life > 0);
   updateHud();
 }
-function gainXp(v) {
-  const p = G.p; p.xp += v;
-  if (p.xp >= p.next) { p.xp -= p.next; p.lv++; p.next = Math.round(5 + p.lv*4 + p.lv**1.5); openLevelUp(); }
+function gainXp() {   // たま 1こ＝1。いちどに たくさん とっても、レベルの ぶんだけ じゅんばんに えらべる
+  const p = G.p; p.xp++;
+  if (p.xp >= p.next) { p.xp = 0; p.lv++; p.pend++; if (!G.paused) openLevelUp(); }
 }
 
 // ===== レベルアップ =====
@@ -263,7 +264,8 @@ function openLevelUp() {
   const opts = [];
   for (const [k,w] of Object.entries(WEAPONS)) { const l = G.weapons[k]||0; if (l < w.max && (l>0 || Object.keys(G.weapons).length < 4)) opts.push({ k, w, l, type:"weapons" }); }
   for (const [k,w] of Object.entries(PASSIVES)) { const l = G.passives[k]||0; if (l < w.max) opts.push({ k, w, l, type:"passives" }); }
-  if (!opts.length) { G.p.hp = Math.min(G.p.maxhp, G.p.hp+30); return; }
+  if (!opts.length) { G.p.hp = Math.min(G.p.maxhp, G.p.hp + 5*G.p.pend); G.p.pend = 0; $("levelup").style.display = "none"; G.paused = false; return; }   // ぜんぶ さいだい：すこし かいふく
+  G.p.pend--;
   opts.sort(() => Math.random()-.5);
   const box = $("choices"); box.innerHTML = "";
   opts.slice(0,3).forEach(o => {
@@ -273,6 +275,7 @@ function openLevelUp() {
     b.onclick = () => {
       G[o.type][o.k] = o.l + 1;
       if (o.k === "hp") { G.p.maxhp += 20; G.p.hp = Math.min(G.p.maxhp, G.p.hp+40); }
+      if (G.p.pend > 0) { openLevelUp(); last = performance.now(); return; }
       $("levelup").style.display = "none"; G.paused = false; last = performance.now();
     };
     box.appendChild(b);

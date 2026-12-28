@@ -367,6 +367,8 @@ goldrush:{ico:'🪙',name:'こばんの あめ',d:['コインが とんで て�
   cd:[3,2.8,2.5,2.2,2],n:[3,4,5,6,8],dmg:[10,12,14,17,20]},
 angel:{ico:'😇',name:'てんしの いのり',d:['ときどき ダメージを うけない','ながく まもられる','もっと ながく','すぐ また つかえる','ながい！ ほとんど むてき'],
   cd:[16,15,14,13,11],dur:[1.5,2,2.5,3,3.5]},
+halo:{ico:'🌞',name:'ひかりのわ',d:['まわりの てきに じわじわ ダメージ','ひかりのわが おおきく','もっと つよい ひかり','もっと おおきく つよく','おおきな ひかりのわ！ ちかづけない'],
+  cd:[.5,.5,.5,.5,.5],rad:[72,84,96,108,124],dmg:[5,7,9,11,14]},   // ほしかけサバイバーの 🔆ひかりのわ と おなじ ちから
 /* ===== しんか わざ（2つの わざを Lv MAX に すると でる！） ===== */
 tempest:{evo:['bolt','cyclone'],ico:'⛈️',name:'ゴロゴロ テンペスト',d:['いなずまと たつまきが ひとつに！ ずっと かみなりが おちる']},
 hellfire:{evo:['flame','rocket'],ico:'🌋',name:'ごうかの ほのお',d:['ほのおと ロケットが ひとつに！ ばくはつの ほのおが ふりそそぐ']},
@@ -377,7 +379,7 @@ const EVO_OF={};for(const k in SK)if(SK[k].evo)for(const x of SK[k].evo)(EVO_OF[
 /* ---------- MAX（Lv5）で なまえが かわって さいきょうに！ ---------- */
 const MAXN={knife:['🗡️','むげん ブレード'],rocket:['🚀','ギガ ロケット'],guard:['🛡️','ぜったい バリア'],plate:['⚙️','ごうおん ギア'],laser:['🔆','ギガ レーザー'],bolt:['🌩️','らいてい ゼウス'],magnet:['🧲','ちょう じりょく'],hole:['🕳️','ビッグバン ホール'],flame:['🔥','ごくえん ほのお'],boom:['💥','ちょう ばくおん'],cyclone:['🌪️','だい サイクロン'],
 boomerang:['🪃','ぎんが ブーメラン'],swords:['🗡️','ほしぞら ソード'],meteor:['☄️','ごうえん メテオ'],twister:['🌀','ちょう たつまき'],nova:['❄️','ぜったい れいど'],poison:['☠️','もうどくの きり'],homing:['🎯','スーパー ホーミング'],sweep:['🔦','ギガ ぐるぐるビーム'],quake:['🌋','だいじしん'],spirit:['👻','おばけの だいぐん'],thorn:['🌹','ばらの せかい'],mirror:['🪞','ぶんしん ミラージュ'],timestop:['⏱️','ときの おうさま'],dragon:['🐉','りゅうおう ブレス'],sonic:['🎵','てんごくの おんがく'],mine:['💣','ギガ じらい'],sakura:['🌸','まんかい さくら'],heart:['💖','てんしの ハート'],
-fireworks:['🎆','だいはなび たいかい'],shuriken:['🥷','ひゃくれつ しゅりけん'],rainbow:['🌈','ななにじ ビーム'],raijin:['🥁','らいじん たいこ'],icicle:['🧊','ひょうがの やり'],stomp:['🦶','ギガ ドスーン'],goldrush:['🪙','こがねの あめ'],angel:['😇','だいてんしの いのり']};
+fireworks:['🎆','だいはなび たいかい'],shuriken:['🥷','ひゃくれつ しゅりけん'],rainbow:['🌈','ななにじ ビーム'],raijin:['🥁','らいじん たいこ'],icicle:['🧊','ひょうがの やり'],stomp:['🦶','ギガ ドスーン'],goldrush:['🪙','こがねの あめ'],angel:['😇','だいてんしの いのり'],halo:['☀️','たいようの わ']};
 (function(){
   const r1=x=>Math.round(x*100)/100;
   for(const id in SK){const o=SK[id];if(o.evo)continue;const m=MAXN[id];if(!m)continue;o.mx=m[1];o.mi=m[0];
@@ -409,7 +411,7 @@ const FORM_COL=['#fff','#7de3ff','#c98bff','#ffd34d'];
 const pips=pk=>{if(pk>=6)return'★★★';const f=pk%3;return'●'.repeat(f)+'○'.repeat(3-f)};
 /* わざの こうか（ジャンル ていばんの こうか を カードに ひょうじ） */
 const SKFX={knife:'🎯つらぬく（3けい：はねかえる）',rocket:'💥ばくはつ・おいかける（2けい〜：もえる じめん）',guard:'🛡️ダメージを ふせぐ',plate:'🔄まわりを まもる・ふきとばす',laser:'🎯つらぬく ビーム',bolt:'⚡れんさ（2けい〜：しびれる）',magnet:'🧲ひきよせ',hole:'🌀すいこむ',flame:'🔥やけど',boom:'💨ふきとばす',cyclone:'🌪️ついげき',
-boomerang:'↩️いって もどる・つらぬく',swords:'🗡️まわって とぶ',meteor:'☄️はんい ばくはつ',twister:'🌀ひっぱる',nova:'❄️のろくする',poison:'☠️どく ダメージ',homing:'🎯ぜったい あたる',sweep:'🔄ぐるっと なぎはらう',quake:'💥まっすぐ じわれ',spirit:'👻じどうで おそう',thorn:'🌹あしあとに とげ',mirror:'🪞ぶんしんが うつ',timestop:'⏱️ぜんぶ とめる',dragon:'🔥やけど・ひろい',sonic:'🎵ゆらゆら つらぬく',mine:'💣わな ばくはつ',sakura:'🌸うずまき',heart:'💖かいふく',fireworks:'🎆はんい ばくはつ',shuriken:'🥷ぜんほうこう',rainbow:'🌈ひろがる ビーム',raijin:'⚡かみなり',icicle:'❄️のろくする',stomp:'💫しびれる',goldrush:'🪙コインが でる',angel:'😇むてき'};
+boomerang:'↩️いって もどる・つらぬく',swords:'🗡️まわって とぶ',meteor:'☄️はんい ばくはつ',twister:'🌀ひっぱる',nova:'❄️のろくする',poison:'☠️どく ダメージ',homing:'🎯ぜったい あたる',sweep:'🔄ぐるっと なぎはらう',quake:'💥まっすぐ じわれ',spirit:'👻じどうで おそう',thorn:'🌹あしあとに とげ',mirror:'🪞ぶんしんが うつ',timestop:'⏱️ぜんぶ とめる',dragon:'🔥やけど・ひろい',sonic:'🎵ゆらゆら つらぬく',mine:'💣わな ばくはつ',sakura:'🌸うずまき',heart:'💖かいふく',fireworks:'🎆はんい ばくはつ',shuriken:'🥷ぜんほうこう',rainbow:'🌈ひろがる ビーム',raijin:'⚡かみなり',icicle:'❄️のろくする',stomp:'💫しびれる',goldrush:'🪙コインが でる',angel:'😇むてき',halo:'🌞まわりに ずっと ダメージ'};
 const skIco=(id,lv)=>(lv>=5&&SK[id].mi)?SK[id].mi:SK[id].ico;
 const SKIDS=Object.keys(SK).filter(k=>!SK[k].evo);
 /* ---------- enemies ---------- */
@@ -980,6 +982,8 @@ function strike(cur,dmg,chain){
 }
 function updSkills2(dt){
   const g=G,p=g.p,S=g.sk,fa=Math.atan2(p.fy,p.fx);
+  if(S.halo){const s=S.halo,l=s.lv-1,c=SK.halo;s.t-=dt;
+    if(s.t<=0){s.t=c.cd[l];areaHit(p.x,p.y,c.rad[l],c.dmg[l],0,'#ffe678',true)}}
   if(S.boomerang){const s=S.boomerang,l=s.lv-1,c=SK.boomerang;s.t-=dt;
     if(s.t<=0&&E.length){s.t=c.cd[l];const tg=nearest(p.x,p.y,520),base=tg?Math.atan2(tg.y-p.y,tg.x-p.x):fa;
       for(let i=0;i<c.n[l];i++)pushX({k:'bmr',x:p.x,y:p.y,a:base+(i-(c.n[l]-1)/2)*.45,t:0,out:.5+i*.04,dmg:c.dmg[l],sz:c.sz[l],hit:[],tr:[]})}}
@@ -1744,7 +1748,7 @@ function openHelp(){
   menu(`<h2>❓ ヘルプ（ホームの つかいかた）</h2><div class="help">
   <p><b>🧬 しんか</b>：🪙 コインで じぶんを つよくする。ひだりが ふつうの しんか、みぎが ひっす しんか（つよいけど たかい）。ふつうを 5こ すすめると ひっすが 1つ ひらく。</p><p><b>⭐ プレイヤー レベル</b>：しんかを した かずで きまる（しんか 1つで +1）。</p><p><b>⚡ MP</b>：1かい あそぶと ${MP_COST} つかう。2ふんで 1 もどる。たべもので ふやせるけど ${MP_MAX}まで。</p><p><b>💥 かいしん・🌈 ちょうかいしん</b>：かいしんは 2ばい、ちょうかいしんは なんと 6ばい！</p>
   <p><b>🌈 ルミテリア レベル</b>：ガチャ・サバイバー・ルミテリア ぜんぶの あそびで けいけんちが たまって あがる、みんな きょうつうの レベル。たおした てきの かずや いきのびた じかんで ふえる。</p>
-  <p><b>✨ わざ</b>：レベルアップで 29しゅるいの わざから えらぶ（いくつでも おぼえられる！）。おなじ わざを えらぶと つよくなる。<b>2つの わざを Lv MAX</b> に すると「しんか わざ」が えらべるよ！（⚡ いなずま＋🌪️ サイクロン、🔥 ひ＋🚀 ロケット、☄️ メテオ＋❄️ こおり）</p>
+  <p><b>✨ わざ</b>：レベルアップで ${SKIDS.length}しゅるいの わざから えらぶ（いくつでも おぼえられる！）。おなじ わざを えらぶと つよくなる。<b>2つの わざを Lv MAX</b> に すると「しんか わざ」が えらべるよ！（⚡ いなずま＋🌪️ サイクロン、🔥 ひ＋🚀 ロケット、☄️ メテオ＋❄️ こおり）</p>
   <p><b>▶ スタート</b>：「📖 ストーリー」か「⚔️ ノーマル」を えらんで はじめる。</p>
   <p><b>📖 ストーリー</b>：ゾンビに こわされた まちを とりもどす おはなし。さいしょは チュートリアル（スキップ できる）。しょうを クリアすると つぎに すすめる。</p>
   <p><b>⚔️ ノーマル</b>：10ぷん いきのこれたら クリア。</p>
@@ -2295,6 +2299,12 @@ function drawProj(o){
     ctx.restore();
   }
 }
+function drawHalo(){   // 🌞 ひかりのわ
+  const s=G.sk.halo;if(!s)return;const R=SK.halo.rad[s.lv-1],p=G.p,f=skForm(s),c=f===3?'255,190,60':'255,230,120',w=Math.sin(G.T*6);
+  ctx.save();const gr=ctx.createRadialGradient(p.x,p.y,R*.25,p.x,p.y,R);gr.addColorStop(0,`rgba(${c},.04)`);gr.addColorStop(1,`rgba(${c},${.24+.06*w})`);
+  ctx.fillStyle=gr;ctx.beginPath();ctx.arc(p.x,p.y,R,0,6.3);ctx.fill();ctx.strokeStyle=`rgba(${c},.75)`;ctx.lineWidth=2+f;ctx.stroke();
+  ctx.fillStyle='#fff6c8';for(let i=0;i<4+f*2;i++){const a=G.T*1.2+i*6.2832/(4+f*2);ctx.beginPath();ctx.arc(p.x+Math.cos(a)*R,p.y+Math.sin(a)*R,2.6,0,6.3);ctx.fill()}
+  ctx.restore()}
 function drawPlates(){
   const s=G.sk.plate;if(!s)return;const l=s.lv-1,c=SK.plate,p=G.p;
   for(let i=0;i<c.n[l];i++){const a=s.ang+i*6.2832/c.n[l],x=p.x+Math.cos(a)*c.rad[l],y=p.y+Math.sin(a)*c.rad[l];
@@ -2580,7 +2590,7 @@ function draw(){
   drawDusk();
   skGlow(1);
   drawWhirls();
-  drawPlates();
+  drawHalo();drawPlates();
   for(const o of P)drawProj(o);
   drawX(0);
   skGlow(0);
