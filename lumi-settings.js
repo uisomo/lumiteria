@@ -30,14 +30,16 @@
       <h3>📚 べんきょうの もんだい</h3>${pick("study", [["every", "まいかい（ひらく たび）"], ["day", "1にち 1かい"], ["off", "ださない"]])}<p>もんだいの かず</p>${pick("studyN", [[3, "3もん"], [5, "5もん"], [10, "10もん"]])}
       <h3>👫 ともだちと あそぶ とき</h3>${pick("autoCall", [[true, "📞 じどうで つうわ する"], [false, "しない"]])}
       <h3>🔔 でんわの おしらせ</h3><p data-n></p><button data-nb>🔔 おしらせを ゆるす</button>
+      ${window.LumiParent ? `<h3>👪 おやの せってい</h3><p>あそべる じかんなど。🏠 おうちの ひとと いっしょに やってね</p><button data-par>🔑 おやの せっていを ひらく</button>` : ""}
       <button class="x" data-x>とじる</button></div>`;
     for (const t of ["keydown", "keyup", "pointerdown", "pointermove", "touchstart", "touchmove", "mousedown", "wheel", "contextmenu"]) o.addEventListener(t, e => { if (t === "keydown" && e.key === "Escape") close(); e.stopPropagation(); });
     const close = () => { o.remove(); done?.(); };
     o.querySelectorAll("[data-v]").forEach(i => { i.oninput = () => { i.nextElementSibling.textContent = i.value; set(i.dataset.v, +i.value); }; i.onchange = () => beep(i.dataset.v); });
-    o.querySelectorAll("[data-p]").forEach(p => p.querySelectorAll("button").forEach(b => b.onclick = () => { const k = b.dataset.k; set(p.dataset.p, k === "true" ? true : k === "false" ? false : /^\d+$/.test(k) ? +k : k); p.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }));
+    o.querySelectorAll("[data-p]").forEach(p => p.querySelectorAll("button").forEach(b => b.onclick = ev => { if (ev !== 1 && /^study/.test(p.dataset.p) && window.LumiParent?.studyLocked()) return LumiParent.guard(() => b.onclick(1)); const k = b.dataset.k; set(p.dataset.p, k === "true" ? true : k === "false" ? false : /^\d+$/.test(k) ? +k : k); p.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }));
     const nt = () => { const st = notifyState(); o.querySelector("[data-nb]").hidden = st !== "default";
       o.querySelector("[data-n]").textContent = st === "granted" ? "✅ ほかの がめんを みていても、でんわの おしらせが でるよ（ルミテリアを ひらいた ままに してね）" : st === "denied" ? "🚫 おしらせが とめられているよ。ブラウザの せっていで ゆるしてね" : st === "no" ? "この ブラウザは おしらせに たいおう していないよ。ルミテリアの がめんの なかには でるよ" : "ゆるすと、ほかの がめんを みている ときも でんわの おしらせが でるよ"; };
     o.querySelector("[data-nb]").onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} window.LumiCall?.ready?.(); nt(); }; nt();
+    { const pb = o.querySelector("[data-par]"); if (pb) pb.onclick = () => { close(); LumiParent.open(); }; }
     o.querySelector("[data-x]").onclick = close; document.body.append(o); o.querySelector("[data-x]").focus({ preventScroll:true });
   }
   window.LumiSet = { get, set, vol, open };

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="lumi-backup.js"></script>
 <script src="lumi-settings.js"></script>
+<script src="lumi-parent.js"></script>
 <script src="lumi-study.js"></script>
 <script src="lumi-call.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
@@ -5545,13 +5546,14 @@ function showTitle() {
       <button class="tbtn hosi" id="tHosi">⭐ ほしかけサバイバー<small>いつでも あそべるよ</small></button>
       <button class="tbtn author" id="tAuthor">✉️ さくしゃと チャット<small>「こうしてほしいな」を おくろう</small></button>
       <button class="tbtn set" id="tSet">⚙️ せってい<small>おんりょう・もんだい など</small></button>
+      <button class="tbtn set" id="tPar" style="grid-column:1/-1">👪 おやの せってい<small>おうちの ひとと やってね</small></button>
       <button class="tbtn help" id="tIdea">💡 いけんばこ<small>「こうしてほしい」を おしえてね</small></button>
     </div></div>`);
   $("#tIdea").onclick = () => openIdeaBox(showTitle, true);
   $("#tProf").onclick = () => showProfile(false, showTitle);
   $("#tHelp").onclick = showHelpTitle;
   $("#tHosi").onclick = () => { location.href = "rpg.html"; };
-  $("#tAuthor").onclick = openAuthor; $("#tSet").onclick = () => LumiSet.open();
+  $("#tAuthor").onclick = openAuthor; $("#tSet").onclick = () => LumiSet.open(); $("#tPar").onclick = () => LumiParent.open();
   $("#tSurv").onclick = () => { location.href = "survivor.html"; };
   $("#tStart").onclick = showSlots;
   $("#tChat").onclick = () => openChat();
@@ -6296,34 +6298,94 @@ function openKuji(back) {
 
 // ---------- 🐉 やまの ふかい ところで ねむっている ドラゴン ----------
 let dragonMesh = null, DF = null;
+// 🐉 りゅう：くろがねの うろこ・きんの つの・まっかな つばさ・ひかる むね と 目
+const DR = {}; function dragonMats() {
+  if (DR.body) return DR; const M = (c, e, k = 0, o = {}) => new THREE.MeshStandardMaterial({ color:c, emissive:e || 0, emissiveIntensity:k, roughness:.5, metalness:.08, flatShading:true, ...o });
+  DR.body = M(0xffffff, 0, 0, { vertexColors:true }); DR.dark = M(0x36428c, 0x080b22, .6); DR.gold = M(0xf0b83a, 0x5a3200, .5, { metalness:.3, roughness:.35 }); DR.red = M(0xd3202f, 0x7a0010, .7); DR.wing = M(0xb0142a, 0x5a0014, .55, { side:THREE.DoubleSide, metalness:.1, roughness:.7 });
+  DR.bone = M(0x303a78); DR.tooth = M(0xfff6dc, 0x332a10, .3); DR.eye = new THREE.MeshBasicMaterial({ color:0xffe23a }); DR.glow = new THREE.MeshBasicMaterial({ color:0xff7a1a }); DR.flame = new THREE.MeshBasicMaterial({ color:0xff8a1f, transparent:true, opacity:.75, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide }); DR.flame2 = DR.flame.clone(); DR.flame2.color.setHex(0xfff08a);
+  return DR;
+}
+// せぼねの せんに そって からだを つくる（せんは y と z だけ）。p: [y, z, ふとさ]
+function dragonSpine(P0, seg = 12, sub = 4) {
+  const cv = new THREE.CatmullRomCurve3(P0.map(p => new THREE.Vector3(0, p[0], p[1]))), n = (P0.length - 1)*sub, pos = [], col = [], idx = [], at = u => { const f = u*(P0.length-1), k = Math.min(P0.length-2, Math.floor(f)), q = f-k; return P0[k][2]*(1-q) + P0[k+1][2]*q; };
+  for (let i=0;i<=n;i++) { const u = i/n, c = cv.getPoint(u), d = cv.getTangent(u), rr = at(u)*(i % 2 ? 1.05 : .97);
+    for (let k=0;k<seg;k++) { const a = k/seg*6.283, s = Math.sin(a), q = Math.cos(a); pos.push(s*rr, c.y + q*rr*d.z, c.z - q*rr*d.y); const b = q < -.55; col.push(...(b ? [.95,.62,.16] : (i + k) % 2 ? [.1,.13,.36] : [.19,.24,.58])); } }
+  for (let i=0;i<n;i++) for (let k=0;k<seg;k++) { const a = i*seg+k, b = i*seg+(k+1)%seg, c = a+seg, e = b+seg; idx.push(a,b,c, b,e,c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return { g, cv, at };
+}
 function makeDragonMesh(scale = 1) {
-  const g = new THREE.Group(), red = Lam(0xb3262b), belly = Lam(0xf0c060), wing = new THREE.MeshStandardMaterial({ color:0x7a1a1e, side:THREE.DoubleSide }), legs = [];
+  const M = dragonMats(), g = new THREE.Group(), legs = [], V = (x, y, z) => new THREE.Vector3(x, y, z);
   const add = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
-  add(new THREE.SphereGeometry(.9, 16, 12), red, 0, 1.2, 0).scale.set(1, .85, 1.6);
-  add(new THREE.SphereGeometry(.6, 14, 10), belly, 0, 1.0, .25).scale.set(1, .8, 1.5);
-  const neck = add(new THREE.CylinderGeometry(.28, .4, 1.2, 10), red, 0, 1.9, 1.3); neck.rotation.x = .7;
-  const head = add(new THREE.BoxGeometry(.7, .55, 1.0), red, 0, 2.4, 1.9);
-  for (const s of [-1, 1]) { add(new THREE.ConeGeometry(.1, .5, 6), belly, s * .22, 2.85, 1.7).rotation.x = -.5; add(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({ color:0xfff36b }), s * .22, 2.55, 2.35); }
-  const tail = add(new THREE.ConeGeometry(.35, 2.2, 10), red, 0, 1.0, -2.1); tail.rotation.x = -1.4;
-  for (const s of [-1, 1]) { const w = add(new THREE.ConeGeometry(1.4, .1, 3), wing, s * 1.4, 1.9, -.1); w.rotation.z = s * .5; w.scale.set(1, 1, 1.1); w.userData.wing = s; }
-  for (const sx of [-.55, .55]) for (const sz of [-.7, .7]) { const p = new THREE.Group(); p.position.set(sx, .8, sz); g.add(p); add(new THREE.CylinderGeometry(.16, .14, .8, 6), red, 0, -.4, 0, p); legs.push(p); }
-  for (let i = 0; i < 5; i++) add(new THREE.ConeGeometry(.12, .35, 5), belly, 0, 2.15 - i * .05, .6 - i * .55);
+  const rod = (a, b, r0, r1, mat, par) => { const d = b.clone().sub(a), m = add(new THREE.CylinderGeometry(r1, r0, d.length(), 6), mat, 0, 0, 0, par); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0,1,0), d.normalize()); return m; };
+  const spine = dragonSpine([[.55,-5.2,.03],[.4,-4.2,.12],[.6,-3.1,.22],[1.05,-2.1,.36],[1.5,-1.1,.6],[1.62,-.1,.74],[1.7,.8,.72],[2.2,1.55,.46],[3,1.85,.34],[3.6,2.2,.3],[3.72,2.6,.26]]);
+  add(spine.g, M.body, 0, 0, 0);
+  for (let i=1;i<26;i++) { const u = .05 + i/26*.86, c = spine.cv.getPoint(u), d = spine.cv.getTangent(u), rr = spine.at(u), h = .22 + Math.sin(u*Math.PI)*.42, m = add(new THREE.ConeGeometry(.05 + h*.17, h, 4), i % 2 ? M.red : M.gold, 0, c.y + d.z*(rr + h*.35), c.z - d.y*(rr + h*.35)); m.rotation.x = Math.atan2(-d.y, d.z) - .45; m.scale.x = .55; }   // せなかの とげ
+  { const b = add(new THREE.OctahedronGeometry(.55, 0), M.red, 0, .6, -5.45); b.scale.set(.16, .9, 1.25); const b2 = add(new THREE.OctahedronGeometry(.45, 0), M.gold, 0, .6, -5.35); b2.scale.set(1.3, .14, .8); }   // しっぽの やいば
+  for (const [y, z, s] of [[1.1,1.32,.2],[1.48,1.72,.17],[1.95,1.98,.14]]) add(new THREE.OctahedronGeometry(s, 0), M.glow, 0, y, z);   // ひかる むね
+  // あたま
+  const head = new THREE.Group(); head.position.set(0, 3.72, 2.62); head.rotation.x = .12; g.add(head);
+  add(new THREE.IcosahedronGeometry(.46, 1), M.dark, 0, .06, 0, head).scale.set(.95, .8, 1.15);
+  const sn = add(new THREE.CylinderGeometry(.17, .37, .95, 6), M.dark, 0, .02, .68, head); sn.rotation.x = Math.PI/2; sn.scale.z = .72;
+  add(new THREE.BoxGeometry(.2, .1, .9), M.gold, 0, .3, .5, head).rotation.x = .16;
+  const jaw = new THREE.Group(); jaw.position.set(0, -.2, .1); jaw.rotation.x = .3; head.add(jaw); const jw = add(new THREE.CylinderGeometry(.11, .28, .95, 6), M.dark, 0, -.04, .5, jaw); jw.rotation.x = Math.PI/2; jw.scale.z = .45; add(new THREE.SphereGeometry(.13, 8, 6), M.glow, 0, .06, .1, jaw);
+  for (const s of [-1, 1]) {
+    for (let k=0;k<4;k++) { const f = add(new THREE.ConeGeometry(.045, k ? .16 : .26, 5), M.tooth, s*(.13 + k*.035), -.14, 1.06 - k*.2, head); f.rotation.x = Math.PI; if (k < 3) add(new THREE.ConeGeometry(.035, .14, 5), M.tooth, s*(.1 + k*.035), .1, .88 - k*.2, jaw); }
+    const br = add(new THREE.BoxGeometry(.3, .1, .42), M.gold, s*.27, .27, .24, head); br.rotation.set(.25, s*.25, s*-.35);
+    const ey = add(new THREE.SphereGeometry(.1, 10, 8), M.eye, s*.33, .14, .34, head); ey.scale.set(.6, .8, 1.3); ey.userData.eye = true; add(new THREE.BoxGeometry(.03, .15, .05), M.bone, s*.392, .14, .37, head).userData.eye = true;
+    add(new THREE.SphereGeometry(.05, 6, 5), M.glow, s*.09, .12, 1.14, head);
+    const H = [V(s*.22,.3,-.15), V(s*.42,.72,-.6), V(s*.5,.9,-1.15), V(s*.4,1.25,-1.6)]; rod(H[0], H[1], .15, .11, M.gold, head); rod(H[1], H[2], .11, .07, M.gold, head); rod(H[2], H[3], .07, .012, M.gold, head);   // おおきな つの
+    rod(V(s*.36,.05,-.2), V(s*.75,.12,-.75), .09, .01, M.gold, head); rod(V(s*.32,-.15,-.1), V(s*.62,-.3,-.55), .07, .01, M.red, head);
+    const W = new THREE.CatmullRomCurve3([V(s*.14,.05,1.08), V(s*.55,.12,1.35), V(s*.85,-.2,1.0), V(s*1.05,-.1,.4), V(s*1.3,-.35,-.1)]); add(new THREE.TubeGeometry(W, 14, .025, 5), M.gold, 0, 0, 0, head);   // ながい ひげ
+  }
+  { const fl = new THREE.Group(); fl.position.set(0, -.1, 1.15); fl.visible = false; head.add(fl); g.userData.flame = fl; const c1 = new THREE.ConeGeometry(1, 1, 12, 1, true); c1.translate(0, -.5, 0); c1.rotateX(-Math.PI/2); for (const [m, w] of [[M.flame, 1], [M.flame2, .5]]) { const f = new THREE.Mesh(c1, m); f.scale.set(w, w, m === M.flame ? 1 : .8); fl.add(f); } }   // 🔥 ほのお（z の むきに のびる）
+  // つばさ：ほねと まく
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(s*.45, 2.2, .35); w.userData.wing = s; g.add(w); const q = (x, y, z) => V(s*x, y, z);
+    const A = q(0,0,0), E = q(1.35,.75,.25), Wt = q(2.5,.85,.75), F = [q(4.9,.55,-.1), q(4.5,.1,-1.6), q(3.4,-.15,-2.7), q(1.9,-.3,-3)], B = q(.1,-.3,-1.7), mid = (a, b, c) => a.clone().add(b).multiplyScalar(.5).lerp(c, .3);
+    const T = [], tri = (a, b, c) => T.push(a.x,a.y,a.z, b.x,b.y,b.z, c.x,c.y,c.z);
+    for (let k=0;k<3;k++) { const m = mid(F[k], F[k+1], Wt); tri(Wt, F[k], m); tri(Wt, m, F[k+1]); } { const m = mid(F[3], B, E); tri(Wt, F[3], E); tri(E, F[3], m); tri(E, m, B); tri(E, B, A); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.Float32BufferAttribute(T, 3)); mg.computeVertexNormals(); add(mg, M.wing, 0, 0, 0, w);
+    rod(A, E, .17, .12, M.bone, w); rod(E, Wt, .12, .09, M.bone, w); for (const f of F) rod(Wt, f, .07, .02, M.bone, w); rod(Wt, q(2.75,1.35,1.05), .09, .01, M.gold, w); add(new THREE.IcosahedronGeometry(.17, 0), M.bone, E.x, E.y, E.z, w);
+  }
+  // あしと つめ
+  for (const sx of [-1, 1]) for (const sz of [-.95, .85]) { const p = new THREE.Group(); p.position.set(sx*.62, 1.25, sz); g.add(p); legs.push(p); add(new THREE.IcosahedronGeometry(.4, 1), M.dark, 0, -.1, 0, p).scale.set(.75, 1.15, 1.05);
+    rod(V(0,-.35,0), V(sx*.08,-.8,-.22), .2, .13, M.dark, p); rod(V(sx*.08,-.8,-.22), V(sx*.08,-1.15,.05), .13, .14, M.dark, p); for (const k of [-1,0,1]) { const c = add(new THREE.ConeGeometry(.07, .34, 5), M.gold, sx*.08 + k*.13, -1.17, .28, p); c.rotation.x = Math.PI/2 + .25; } }
   g.scale.setScalar(scale); return { g, legs, head };
 }
 function showDragon() {
   if (dragonMesh) { scene.remove(dragonMesh.g); dragonMesh = null; }
   if (!S.dragon) return;
-  dragonMesh = makeDragonMesh(1.5); const d = S.dragon;
+  dragonMesh = makeDragonMesh(1.5); const d = S.dragon; dragonPose(true);
   dragonMesh.g.position.set(d.x, groundAt(d.x, d.z) - .4, d.z); dragonMesh.g.rotation.y = d.rot || 0;
-  const z = emojiSprite("💤", 1.2); z.position.set(0, 4, 0); dragonMesh.g.add(z); dragonMesh.zz = z;
-  const lb = labelSprite("🐉 ねむっている ドラゴン", "#ffd0d0"); lb.position.y = 5.2; dragonMesh.g.add(lb);
+  const z = emojiSprite("💤", 1.2); z.position.set(0, 5, 0); dragonMesh.g.add(z); dragonMesh.zz = z;
+  const lb = labelSprite("🐉 ねむっている ドラゴン", "#ffd0d0"); lb.position.y = 6; dragonMesh.g.add(lb); dragonMesh.lb = lb;
   scene.add(dragonMesh.g);
 }
+// ねむる：つばさを たたんで 目を とじる／おきる：つばさを ひろげる
+function dragonPose(sleep) { const D = dragonMesh; if (!D) return; D.sleep = sleep; D.g.traverse(m => { if (m.userData.eye) m.visible = !sleep; }); D.head.rotation.x = sleep ? .55 : .12; if (D.lb) D.lb.visible = sleep;
+  for (const c of D.g.children) if (c.userData.wing) c.rotation.set(0, sleep ? c.userData.wing*1.15 : 0, sleep ? c.userData.wing*.12 : 0); }
+// 🕳️ ドラゴンの ねどこ：ほった あなの そこを ひろげて、りゅうが よく みえる ように する（ちかくに たてものが ある ときは そのまま）
+function dragonCave(x, z) {
+  const R0 = 9, y = groundAt(x, z), pos = terrainGeo.attributes.position, col = terrainGeo.attributes.color, cx = Math.round((x+HALF)/STEP), cz = Math.round((z+HALF)/STEP), n = Math.ceil((R0+7)/STEP);
+  if (S.builds.some(b => Math.hypot(b.x-x, b.z-z) < R0 + 8 + (BUILDS[b.type]?.clear || 2))) return;
+  for (let iz=cz-n; iz<=cz+n; iz++) for (let ix=cx-n; ix<=cx+n; ix++) { if (ix < 1 || iz < 1 || ix >= SEG || iz >= SEG) continue; const i = iz*NV+ix, d = Math.hypot(-HALF + ix*STEP - x, -HALF + iz*STEP - z); if (d > R0 + 7) continue;
+    const nh = Math.min(hs[i], y + Math.max(0, d - R0)*2.1); if (nh >= hs[i] - .01) continue; S.digs[i] = Math.round(((S.digs[i]||0) + nh - hs[i])*100)/100; hs[i] = nh; pos.setY(i, nh); col.setXYZ(i, ...(origH[i] - nh > 4 ? COL.rock : COL.dirt)); }
+  pos.needsUpdate = col.needsUpdate = true; terrainGeo.computeVertexNormals();
+  nearObjs(x, z, o => { if (!o.gone && Math.hypot(o.x-x, o.z-z) < R0 + 5) { o.gone = true; placeObj(o); S.removed.push(o.id); } }, 2);
+  if (tuftIM) nearTufts(x, z, R0 + 7, t => { t.hide = true; placeTuft(t); });
+}
+// 🎉 てなずけた しゅんかんの ひかり
+let tameFx = null;
+function tameShow(x, z) { const g = new THREE.Group(), y = groundAt(x, z), A = o => new THREE.MeshBasicMaterial({ color:0xffd34d, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide }); g.position.set(x, y, z); scene.add(g);
+  const pl = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 28, 1, true), A(.3)); pl.position.y = 20; g.add(pl); const rs = [0,1,2].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 8, 48), A(.9)); m.rotation.x = Math.PI/2; m.position.y = .5 + i*1.6; g.add(m); return m; }); tameFx = { g, pl, rs, t:0 };
+  for (let i=0;i<8;i++) bits(x + Math.cos(i*.785)*2.5, y + 2 + (i%3), z + Math.sin(i*.785)*2.5, [0xffd34d, 0xff5a1f, 0xffffff][i%3], 10); }
+function tameTick(dt) { const f = tameFx; if (!f) return; f.t += dt; const u = f.t/4; if (u >= 1) { scene.remove(f.g); f.g.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); tameFx = null; return; }
+  f.pl.material.opacity = .3*(1-u); f.pl.scale.set(1+u*.6, 1, 1+u*.6); f.rs.forEach((m, i) => { const q = (u*2 + i*.33) % 1; m.scale.setScalar(1 + q*8); m.material.opacity = .9*(1-q)*(1-u); }); }
 function checkDragon(x, z, nd) {
   if (S.dragon || nd < 11) return;
   if (!(biome(x, z, origAt(x, z)) === "mountain" || origAt(x, z) > 9)) return;
   if (S.pets.filter(p => p.kind === "dragon").length >= 3) return;
-  S.dragon = { x, z, rot:Math.random() * 6.28 }; showDragon(); save();
+  dragonCave(x, z); S.dragon = { x, z, rot:Math.random() * 6.28 }; showDragon(); save();
   toast("😮 ふかく ほったら… 🐉 ドラゴンが ねむっていた！ ちかづいて 1 で かえるか ためせる（でも きけん！）");
 }
 function dragonTarget() {
@@ -6340,25 +6402,28 @@ function dragonAct() {
     <p class="stat">❤️ いまの HP ${Math.ceil(S.hp)} / ${maxHP()}</p>
     <p style="display:flex;gap:8px;justify-content:center"><button class="big" data-dgo style="background:#e74c3c;color:#fff">⚔️ かう！（たたかう）</button><button class="big" data-close>やめる</button></p>`, "dragon");
   screen.querySelector("[data-dgo]").onclick = () => { closeMenu(); const mx = 500 + Math.round(S.age * 6); DF = { hp:mx, max:mx, cd:2, t:0 };
-    if (dragonMesh?.zz) dragonMesh.zz.visible = false; toast("🐉 ガオォォー！！ ドラゴンが めを さました！ 🔥に きを つけて 1 で こうげき！"); };
+    if (dragonMesh?.zz) dragonMesh.zz.visible = false; dragonPose(false); dragonCave(S.dragon.x, S.dragon.z); toast("🐉 ガオォォー！！ ドラゴンが めを さました！ 🔥に きを つけて 1 で こうげき！"); };
   screen.querySelector("[data-close]").onclick = closeMenu;
 }
 function tameDragon() {
   const d = S.dragon; DF = null; S.dragon = null; if (dragonMesh) { scene.remove(dragonMesh.g); dragonMesh = null; }
-  S.pets.push({ kind:"dragon" }); spawnAnimal("dragon", d.x, d.z, true); cnt("tamed"); addXP(80); save();
+  S.pets.push({ kind:"dragon" }); spawnAnimal("dragon", d.x, d.z, true); tameShow(d.x, d.z); cnt("tamed"); addXP(80); save();
   toast("🐉✨ ドラゴンが ちからを みとめて なかまに なった！ そらを とんで いっしょに たたかって くれるよ");
 }
 function dragonTick(dt) {
+  tameTick(dt);
   if (!dragonMesh || !S.dragon) return;
   const d = S.dragon, g = dragonMesh.g, base = groundAt(d.x, d.z), t = performance.now() / 1000;
-  if (!DF) { g.position.y = base - .4 + Math.sin(t * 1.2) * .05; if (dragonMesh.zz) { dragonMesh.zz.visible = true; dragonMesh.zz.position.y = 4 + Math.sin(t * 2) * .2; } return; }
+  if (!DF) { if (!dragonMesh.sleep) dragonPose(true); g.userData.flame.visible = false; g.position.y = base - .35 + Math.sin(t * 1.2) * .05; if (dragonMesh.zz) { dragonMesh.zz.visible = true; dragonMesh.zz.position.y = 5 + Math.sin(t * 2) * .2; } return; }
   const dist = Math.hypot(P.x - d.x, P.z - d.z);
   g.position.y += ((base + 3 + Math.sin(t * 2) * .4) - g.position.y) * Math.min(1, dt * 2);
   g.rotation.y = Math.atan2(P.x - d.x, P.z - d.z);
   g.children.forEach(c => { if (c.userData.wing) c.rotation.z = c.userData.wing * (.5 + Math.sin(t * 9) * .5); });
   if (dist > 40 || inside) { DF = null; toast("🐉 ドラゴンは また ねむって しまった… 💤"); return; }
   DF.cd -= dt;
-  if (DF.cd <= 0) { DF.cd = 1.8;
+  { const fl = g.userData.flame; DF.fl = (DF.fl || 0) - dt; fl.visible = DF.fl > 0; if (fl.visible) { fl.lookAt(P.x, P.y + 1, P.z); const L = Math.max(2, dist/g.scale.x) * Math.min(1, (.7 - DF.fl)*6); fl.scale.set(.5 + Math.random()*.25, .5 + Math.random()*.25, L); }
+    dragonMesh.head.rotation.x = fl.visible ? .35 : .12 + Math.sin(t*3)*.06; }
+  if (DF.cd <= 0) { DF.cd = 1.8; if (dist < 14) DF.fl = .7;
     const hx = d.x + Math.sin(g.rotation.y) * 3, hz = d.z + Math.cos(g.rotation.y) * 3;
     for (let i = 1; i <= 6; i++) { const k = i / 6; bits(hx + (P.x - hx) * k, g.position.y + 3 + (P.y + 1 - g.position.y - 3) * k, hz + (P.z - hz) * k, i % 2 ? 0xff5a1f : 0xffc53a, 3); }
     if (dist < 14) { const dm = Math.max(14, Math.round(maxHP() * .13)); S.hp -= dm; P.hurtT = 6; $("#hurt").style.opacity = 1; setTimeout(() => $("#hurt").style.opacity = 0, 250); toast(`🔥 ドラゴンの ひ！ ❤️-${dm}`);
@@ -7553,7 +7618,7 @@ function updateMoon(dt) {
   renderInfo();
 }
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
-window.__dbg.ex = { get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
+window.__dbg.ex = { animals, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
 </script>
 </body>
