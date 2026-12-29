@@ -709,8 +709,8 @@ function vnoise(x,z) { const xi = Math.floor(x), zi = Math.floor(z), xf = x-xi, 
 function fbm(x,z,oct=4) { let s=0, amp=1, f=1, t=0; for (let i=0;i<oct;i++) { s += vnoise(x*f + i*31.7, z*f + i*17.3)*amp; t += amp; amp *= .5; f *= 2; } return s/t; }
 
 // 🌍 せかいMOD：S.wmod が ある せかいは、かたち・いろ・じかんなどが かわる（ない せかいは まえと おなじ）
-let WPRE = null; const WM = () => WPRE || S?.wmod || null, VOLC = { x:-70, z:-165, r:60 };
-const WTIME = { asa:.29, hiru:.5, yuu:.735, yoru:0 }, worldTime = () => WTIME[S?.wmod?.time] ?? realTime();
+let WPRE = null; const WM = () => WPRE || S?.wmod || null, WL = () => WPRE || (S && !S.nomod && S.wmod) || null,   /* WM＝かたち、WL＝みため（🚫 MODなしの ときは ふつう） */ VOLC = { x:-70, z:-165, r:60 };
+const WTIME = { asa:.29, hiru:.5, yuu:.735, yoru:0 }, worldTime = () => WTIME[WL()?.time] ?? realTime();
 function baseH(x,z) {
   const w = WM(), wh = w ? w.hill : 1;
   let h = 2.5 + (fbm(x*.012, z*.012) - .5) * 11 * wh;
@@ -801,15 +801,15 @@ function updateWater(dt) {
 
 // ====== 地形 ======
 const COL = { sand:[.87,.8,.56], grass:[.42,.7,.3], forest:[.25,.52,.22], rock:[.53,.51,.5], snow:[.95,.97,1], dirt:[.5,.35,.2], wet:[.6,.56,.42] };
-const COL0 = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, [...v]])), wTheme = () => { const w = WM(); return w && w.th !== "normal" ? WTHEMES[w.th] : null; };
+const COL0 = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, [...v]])), wTheme = () => { const w = WL(); return w && w.th !== "normal" ? WTHEMES[w.th] : null; };
 function setCOL() { Object.assign(COL, COL0, wTheme()?.col || {}); }
-const seaCol = far => { const w = WM(), q = w?.sea ? WSEAS[w.sea]?.[1] : wTheme()?.sea; return q ?? (far ? 0x2a74b8 : 0x2f86cf); };
+const seaCol = far => { const w = WL(), q = w?.sea ? WSEAS[w.sea]?.[1] : wTheme()?.sea; return q ?? (far ? 0x2a74b8 : 0x2f86cf); };
 function hslRgb(h, s, l) { h = (h % 1 + 1) % 1; const f = n => { const k = (n + h*12) % 12; return l - s*Math.min(l, 1-l)*Math.max(-1, Math.min(k-3, 9-k, 1)); }; return [f(0), f(8), f(4)]; }
 function terrainColor(x,z,h,dug) {
   const v = .88 + fbm(x*.15, z*.15, 2) * .24, w = WM();
   let c;
   if (w?.volc && !dug) { const d = Math.hypot(x-VOLC.x, z-VOLC.z); if (d < 9) return [1, .32, .05]; if (d < VOLC.r - 6 && h > 8) return [.32*v, .25*v, .25*v]; }
-  if (w?.th === "rainbow" && !dug && h >= .9) { const q = hslRgb((x + z)*.006, .62, .62); return [q[0]*v, q[1]*v, q[2]*v]; }
+  if (WL()?.th === "rainbow" && !dug && h >= .9) { const q = hslRgb((x + z)*.006, .62, .62); return [q[0]*v, q[1]*v, q[2]*v]; }
   if (dug) c = COL.dirt;
   else if (h < -.4) c = COL.wet;
   else if (h < .9) c = COL.sand;
@@ -988,7 +988,7 @@ function tuftGeo() {
 }
 function placeTuft(t) { const y = groundAt(t.x, t.z), sc = t.hide ? 0 : t.s; setTM(t.i, t.x, y - .02, t.z, sc, t.rot); }
 function setTM(i, x, y, z, sc, ry) { dummy.position.set(x,y,z); dummy.rotation.set(0,ry,0); dummy.scale.set(sc,sc,sc); dummy.updateMatrix(); tuftIM.setMatrixAt(i, dummy.matrix); tuftIM.instanceMatrix.needsUpdate = true; }
-function tuftColors() { if (!tuftIM) return; const th = wTheme(), c = new THREE.Color(), rb = WM()?.th === "rainbow";
+function tuftColors() { if (!tuftIM) return; const th = wTheme(), c = new THREE.Color(), rb = WL()?.th === "rainbow";
   for (const t of tufts) { const q = (t.i*.618) % 1; if (rb) c.setHSL(((t.x + t.z)*.006 % 1 + 1) % 1, .6, .5); else if (th) c.setHSL(th.tuft[0] + q*.04, th.tuft[1], th.tuft[2] + q*.08); else t.forest ? c.setHSL(.29, .5, .28 + q*.06) : c.setHSL(.25 + q*.05, .55, .36 + q*.08); tuftIM.setColorAt(t.i, c); }
   if (tuftIM.instanceColor) tuftIM.instanceColor.needsUpdate = true; }
 function genGrass(r) {
@@ -2374,13 +2374,13 @@ const mapCv = $("#minimap"), mctx = mapCv.getContext("2d"); let mapT = 0;
 function drawMap() {
   if (--mapT > 0) return; mapT = 5;
   const W = 300, C = W/2, sc = 1.1, N = 30, cell = W/N;
-  const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z, mth = WM() && (wTheme() || WM().sea), msea = "#" + seaCol(true).toString(16).padStart(6, "0");
+  const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z, mth = WL() && (wTheme() || WL().sea), msea = "#" + seaCol(true).toString(16).padStart(6, "0");
   const [fx, fz] = camForward(), rx = -fz, rz = fx;
   const toScr = (x, z) => { const dx = x-px, dz = z-pz; return [C + (dx*rx + dz*rz)*sc, C - (dx*fx + dz*fz)*sc]; };
   mctx.clearRect(0,0,W,W); mctx.save(); mctx.beginPath(); mctx.arc(C,C,C-2,0,6.283); mctx.clip();
   for (let iy=0; iy<N; iy++) for (let ix=0; ix<N; ix++) {
     const u = ((ix+.5)*cell - C)/sc, v = (C - (iy+.5)*cell)/sc, x = px + rx*u + fx*v, z = pz + rz*u + fz*v, h = groundAt(x,z);
-    if (mth) { const q = h < .9 ? COL.sand : WM().th === "rainbow" ? hslRgb((x + z)*.006, .62, .62) : (x > 125 || h > 30) ? COL.snow : h > 15 ? COL.rock : x < -45 ? COL.forest : COL.grass; mctx.fillStyle = h < -.3 ? msea : `rgb(${q.map(k => k*255 | 0)})`; } else
+    if (mth) { const q = h < .9 ? COL.sand : WL().th === "rainbow" ? hslRgb((x + z)*.006, .62, .62) : (x > 125 || h > 30) ? COL.snow : h > 15 ? COL.rock : x < -45 ? COL.forest : COL.grass; mctx.fillStyle = h < -.3 ? msea : `rgb(${q.map(k => k*255 | 0)})`; } else
     mctx.fillStyle = h < -.3 ? "#2f6fb0" : h < .9 ? "#d8c98e" : (x > 125 || h > 30) ? "#eef3f7" : h > 15 ? "#8a8a8a" : x < -45 ? "#2f6a2a" : "#5aa043";
     mctx.fillRect(ix*cell, iy*cell, cell+1, cell+1);
   }
@@ -5129,7 +5129,7 @@ function update(dt) {
   // 敵（てきは ふえた。むらの ひとも おそう）
   if (S.enemies) {
     spawnT -= dt;
-    const enM = Math.max(1, S.wmod?.en ?? 1), maxE = (night ? 12 : (biome(P.x,P.z,gh) === "mountain" ? 5 : 3)) * enM;
+    const enM = Math.max(1, WL()?.en ?? 1), maxE = (night ? 12 : (biome(P.x,P.z,gh) === "mountain" ? 5 : 3)) * enM;
     if (spawnT <= 0) { spawnT = (night ? 2 : 6) / enM; if (enemies.length < maxE) spawnEnemy(night); }
   }
   for (const e of [...enemies]) {
@@ -5511,10 +5511,11 @@ function addKidsVillage() {
     if (b) { n++; S.villagers.push({ name:KIDVIL_NAMES[i % KIDVIL_NAMES.length], kid:true, kidvil:true, hx:b.x, hz:b.z, gift:0 }); } });
   S.kidVilV = 1; S.kidVil = { x:c.x, z:c.z }; return n;
 }
-function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true, age = 5, sex = "boy", wname = "", start = true, wm = null) {
+function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true, age = 5, sex = "boy", wname = "", start = true, wm = null, nomod = false) {
   const seed = wm ? wm.seed : (Math.random()*1e9) | 0;
   S = { v:2, slot, wname: wname || `${name}の せかい`, name, sex, friendName, friendOn, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:clamp(Number.isFinite(+age) ? age|0 : 5, 0, 99), hp:0, hunger:0, hw:0, pets:[],
         inv:{ ...DEF_INV, berry:3, gohan:1 }, tools:{}, removed:[], digs:{}, builds:[], st:{}, mDone:{}, villagers:[], sleep:0, sw:0, tickets:0, mClaims:0, drops:[] };
+  if (nomod) S.nomod = true;
   if (wm) { S.wmod = cleanWorld(wm); if (!wm.en) S.enemies = false; if (SEASONS[wm.season]) S.seasonPick = wm.season; }
   if (job === "kikori") S.tools.axe = true;
   if (job === "koufu") S.tools.pick = true;
@@ -5812,9 +5813,10 @@ function showEnter(q) {
     if (!all.length) { res.innerHTML = `<p class="note" style="text-align:center">まだ せかいが ないよ。✨ あたらしい せかいを つくろう！</p>`; return; }
     const hits = qq ? all.filter(([, d]) => normName(worldName(d)).includes(qq)) : all;
     res.innerHTML = hits.length ? `<h3>${qq ? `🔍 みつかった せかい（${hits.length}こ）` : `🌍 じぶんの せかい（${hits.length}こ）`}</h3>` + hits.map(([i, d]) => `<div class="slot"><div style="font-size:32px">${JOBS[d.job]?.icon || "🙂"}</div><div class="grow"><b>🌍 ${esc(worldName(d))}</b>
-        <small>${esc(d.name)}${d.friendName && d.friendOn !== false ? ` ＆ ${esc(d.friendName)}` : ""}・${d.sex === "girl" ? "👧" : "👦"}・${JOBS[d.job]?.name}・${HOMES[d.home]?.icon}${HOMES[d.home]?.name}・${d.age}さい・${d.day}にちめ・敵${d.enemies ? "あり" : "なし"}</small></div>
+        <small>${esc(d.name)}${d.friendName && d.friendOn !== false ? ` ＆ ${esc(d.friendName)}` : ""}・${d.sex === "girl" ? "👧" : "👦"}・${JOBS[d.job]?.name}・${HOMES[d.home]?.icon}${HOMES[d.home]?.name}・${d.age}さい・${d.day}にちめ・敵${d.enemies ? "あり" : "なし"}</small><button data-um="${i}" style="margin-top:6px;font-size:13px;padding:6px 10px;min-height:36px">${d.nomod ? "🚫 MODなし" : "🧩 MODあり"} 🔄</button></div>
         <button data-play="${i}" class="big" style="font-size:15px;padding:8px 16px">はいる</button><button data-del="${i}" title="けす" style="background:#ffe1e1;color:#c0392b;margin-left:18px;font-size:12px;padding:6px 8px">🗑️ けす</button></div>`).join("")
       : `<p class="note" style="text-align:center">😢 「${esc($("#wq").value.trim())}」という なまえの せかいは みつからなかったよ</p>`;
+    res.querySelectorAll("[data-um]").forEach(b => b.onclick = () => { const k = slotKey(+b.dataset.um), d = store.get(k); if (!d) return; if (d.nomod) delete d.nomod; else d.nomod = true; store.set(k, d); draw(); toast(`🌍 「${esc(worldName(d))}」を ${d.nomod ? "🚫 MODなし" : "🧩 MODあり"}に したよ`); });
     res.querySelectorAll("[data-play]").forEach(b => b.onclick = () => { S = store.get(slotKey(+b.dataset.play)); S.slot = +b.dataset.play; startGame(); toast(`🌍 「${esc(worldName(S))}」に はいった！ おかえり、${esc(S.name)}！`); });
     res.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const i = +b.dataset.del, d = store.get(slotKey(i)), qv = $("#wq").value;   // confirm() が つかえない ところでも けせるように じぶんの がめんで きく
       screen.innerHTML = sparkles() + `<div class="card" style="text-align:center"><h2>🗑️ せかいを けす？</h2><p style="font-size:44px;margin:6px">${JOBS[d.job]?.icon || "🙂"}</p>
@@ -5841,7 +5843,7 @@ function showMade(slot) {   // ✨ せかいが できた（はじめるのは �
 function showCreate(slot, wm0 = null) {
   const mods = [["", "🌍", "ふつうの せかい", "いつもの ルミテリア"], ...MODS.D.worlds.map(w => ["m" + w.id, "🧩", w.n, "じぶんの せかいMOD", w]), ...WPRESETS.map((q, i) => ["p" + i, q[0], q[1], q[2], q[3]])];
   if (wm0 && !MODS.D.worlds.includes(wm0)) wm0 = null;
-  const st = { wm:wm0 ? "m" + wm0.id : "", job:"kikori", home:"mori", enemies:true, friend:true, age:5, sex:profile?.sex === "girl" ? "girl" : "boy", err:"" };
+  const st = { mod:true, wm:wm0 ? "m" + wm0.id : "", job:"kikori", home:"mori", enemies:true, friend:true, age:5, sex:profile?.sex === "girl" ? "girl" : "boy", err:"" };
   const card = (group, k, o) => `<button class="opt${st[group] === k ? " sel" : ""}" data-g="${group}" data-k="${k}"><span class="ic">${o.icon}</span><b>${o.name}</b><small>${o.desc}</small></button>`;
   const render = () => {
     const wname = screen.querySelector("#wnm")?.value ?? "", name = screen.querySelector("#nm")?.value ?? "ぼうけんしゃ", fname = screen.querySelector("#fnm")?.value ?? "ともだち";
@@ -5850,8 +5852,11 @@ function showCreate(slot, wm0 = null) {
     screen.innerHTML = sparkles() + `<div class="card"><h2>✨ あたらしい せかい</h2>
       <h3>🌍 せかいの なまえ <small style="color:#c0392b">（かならず つけてね）</small></h3><input id="wnm" type="text" maxlength="16" placeholder="れい：にじいろ ワールド" value="${esc(wname)}">
       ${st.err ? `<p class="perr">❗ ${esc(st.err)}</p>` : ""}
-      <h3>🧩 せかいMOD（どんな せかいに する？）</h3><div class="opts">${mods.map(([k, ic, n, d]) => `<button class="opt${st.wm === k ? " sel" : ""}" data-wm="${k}"><span class="ic">${ic}</span><b>${esc(n)}</b><small>${d}</small></button>`).join("")}</div>
-      <p class="note">🧩 MODメーカーの「🌍 せかい」で じぶんの せかいMODも つくれるよ</p>
+      <h3>🧩 MODを つかう？</h3><div class="opts">
+        <button class="opt${st.mod ? " sel" : ""}" data-um="1"><span class="ic">🧩</span><b>MODあり</b><small>じぶんの MODや ランダムで あそべる</small></button>
+        <button class="opt${!st.mod ? " sel" : ""}" data-um="0"><span class="ic">🚫</span><b>MODなし</b><small>いつもの ルミテリア。あとから かえられるよ</small></button></div>
+      <div${st.mod ? "" : ' style="display:none"'}><h3>🧩 せかいMOD（どんな せかいに する？）</h3><div class="opts">${mods.map(([k, ic, n, d]) => `<button class="opt${st.wm === k ? " sel" : ""}" data-wm="${k}"><span class="ic">${ic}</span><b>${esc(n)}</b><small>${d}</small></button>`).join("")}</div>
+      <p class="note">🧩 MODメーカーの「🌍 せかい」で じぶんの せかいMODも つくれるよ</p></div>
       <h3>👤 なまえ</h3><input id="nm" type="text" maxlength="10" value="${esc(name)}">
       <h3>🚻 おとこのこ・おんなのこ</h3><div class="opts">
         <button class="opt${st.sex === "boy" ? " sel" : ""}" data-sx="boy"><span class="ic">👦</span><b>おとこのこ</b></button>
@@ -5873,6 +5878,7 @@ function showCreate(slot, wm0 = null) {
     screen.querySelector("#backfix").onclick = showSlots;
     screen.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { st[b.dataset.g] = b.dataset.k; render(); });
     screen.querySelectorAll("[data-wm]").forEach(b => b.onclick = () => { st.wm = b.dataset.wm; const w = mods.find(q => q[0] === st.wm)[4]; if (w) st.enemies = (w.en ?? 1) > 0; render(); });
+    screen.querySelectorAll("[data-um]").forEach(b => b.onclick = () => { st.mod = b.dataset.um === "1"; render(); });
     screen.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => { st.sex = b.dataset.sx; render(); });
     screen.querySelectorAll("[data-fo]").forEach(b => b.onclick = () => { st.friend = b.dataset.fo === "1"; render(); });
     screen.querySelectorAll("[data-en]").forEach(b => b.onclick = () => { st.enemies = b.dataset.en === "1"; render(); });
@@ -5883,8 +5889,8 @@ function showCreate(slot, wm0 = null) {
       const n = screen.querySelector("#nm").value.trim() || "ぼうけんしゃ", fn = screen.querySelector("#fnm").value.trim() || "ともだち";
       { const v = parseInt(screen.querySelector("#ag").value); st.age = clamp(Number.isFinite(v) ? v : 5, 0, 99); }
       screen.innerHTML = `<div class="card"><h2>せかいを つくっています…</h2></div>`;
-      const wsel = mods.find(q => q[0] === st.wm)[4], wcfg = wsel ? cleanWorld({ ...wsel, seed:wsel.seed ?? (Math.random()*1e9 | 0) }) : null; if (wcfg && st.enemies && !wcfg.en) wcfg.en = 1;
-      setTimeout(() => { createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend, st.age, st.sex, wn, false, wcfg); showMade(slot); }, 50); };
+      const wsel = st.mod ? mods.find(q => q[0] === st.wm)[4] : null, wcfg = wsel ? cleanWorld({ ...wsel, seed:wsel.seed ?? (Math.random()*1e9 | 0) }) : null; if (wcfg && st.enemies && !wcfg.en) wcfg.en = 1;
+      setTimeout(() => { createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend, st.age, st.sex, wn, false, wcfg, !st.mod); showMade(slot); }, 50); };
   };
   render();
 }

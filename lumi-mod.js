@@ -92,7 +92,7 @@ export function initMods(c) {
   const gone = new Set();   // この がめんで けした もの
   const store = () => { const cur = load(); for (const k of ["list", "worlds"]) for (const m of cur[k]) if (!gone.has(m.id) && !D[k].some(q => q.id === m.id)) D[k].push(m);   // べつの タブで つくった ものを けさない
     try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { c.toast("😢 ほぞん できなかったよ（たんまつの あきが ないみたい）"); return false; } };
-  const S = () => c.S(), byId = id => D.list.find(m => m.id === id), mine = () => S() && !S().guest, rules = () => mine() && D.rules.on ? D.rules : RDEF;
+  const S = () => c.S(), byId = id => D.list.find(m => m.id === id), mine = () => S() && !S().guest, live = () => mine() && !S().nomod, rules = () => live() && D.rules.on ? D.rules : RDEF;   // S.nomod：🚫 MODなしで あそぶ せかい
   const puts = () => { const s = S(); if (!Array.isArray(s.mods)) s.mods = []; return s.mods; };
   const $ = q => document.querySelector("#screen " + q) || c.screen.querySelector(q), $$ = q => c.screen.querySelectorAll(q);
 
@@ -107,8 +107,8 @@ export function initMods(c) {
   function spawn(e) { const m = byId(e.m); if (!m) return; const g = new THREE.Group(), q = new THREE.Mesh(geoOf(m), mat); q.castShadow = true; q.scale.setScalar(m.size); g.add(q);
     const lb = c.labelSprite(m.n); lb.position.y = topOf(m) + .45; g.add(lb); scene.add(g); objs.push({ e, m, g, q, lb, x:e.x, z:e.z, y:0, r:e.r||0, t:Math.random()*6, cd:1.5, near:true, tx:e.x, tz:e.z }); }
   function clearObjs() { offRide(true); for (const o of objs) scene.remove(o.g); objs = []; }
-  function rebuild() { clearObjs(); if (mine() && c.running()) for (const e of puts()) spawn(e); }
-  function put(m) { if (!mine()) return c.toast("🧩 MODは じぶんの せかいで だせるよ"); if (c.inside()) return c.toast("🧩 おうちの そとで だしてね"); if (m.v === EMPTY) return c.toast("🧩 まだ からっぽ！ ブロックを ぬってね");
+  function rebuild() { clearObjs(); if (live() && c.running()) for (const e of puts()) spawn(e); }
+  function put(m) { if (!mine()) return c.toast("🧩 MODは じぶんの せかいで だせるよ"); if (S().nomod) return c.toast("🚫 いまは MODなし だよ"); if (c.inside()) return c.toast("🧩 おうちの そとで だしてね"); if (m.v === EMPTY) return c.toast("🧩 まだ からっぽ！ ブロックを ぬってね");
     if (puts().length >= MAX_PUT) return c.toast(`🧩 せかいに だせるのは ${MAX_PUT}こまで。どれか しまってね`);
     const d = 2.2 + m.size*.9, e = { m:m.id, x:P.x + Math.sin(P.face)*d, z:P.z + Math.cos(P.face)*d, r:P.face + Math.PI }; puts().push(e); spawn(e); c.save(); c.closeMenu(); c.bits(e.x, c.groundAt(e.x, e.z) + 1, e.z, 0xffe14a, 14); c.toast(`🧩 「${esc(m.n)}」が せかいに でたよ！`); }
   function takeBack(list) { const s = puts(); for (const o of list) { if (ride === o) offRide(true); scene.remove(o.g); objs.splice(objs.indexOf(o), 1); const i = s.indexOf(o.e); if (i >= 0) s.splice(i, 1); } c.save(); }
@@ -129,7 +129,7 @@ export function initMods(c) {
   function tick(dt) {
     popTick(dt);
     if (worldOf !== S()) { worldOf = S(); bigT = fastT = 0; rebuild(); } clock += dt; bigT = Math.max(0, bigT - dt); fastT = Math.max(0, fastT - dt); const R = rules(), t = clock;
-    const sky = R.sky || S()?.wmod?.sky; if (sky) { if (sky === "rainbow") tc.setHSL(t*.04 % 1, .8, .6); else tc.set(sky); scene.fog.color.lerp(tc, .6); c.sky.hor.value.lerp(tc, .6); c.sky.top.value.lerp(tc, .6); }
+    const sky = R.sky || (!S()?.nomod && S()?.wmod?.sky); if (sky) { if (sky === "rainbow") tc.setHSL(t*.04 % 1, .8, .6); else tc.set(sky); scene.fog.color.lerp(tc, .6); c.sky.hor.value.lerp(tc, .6); c.sky.top.value.lerp(tc, .6); }
     if (R.trail && !c.inside() && (trailT -= dt) <= 0) { trailT = .16; if (Math.hypot(P.x - (tick.x ?? P.x), P.z - (tick.z ?? P.z)) > .3) c.bits(P.x, P.y + .3, P.z, [0xe5342f,0xff8a1f,0xffd92e,0x7ddb3c,0x2f86ff,0x9a4dff][clock*6 % 6 | 0], 2); tick.x = P.x; tick.z = P.z; }
     if (ride && (c.driving() || c.inside() || P.swim)) offRide(true);
     for (const o of objs) { const m = o.m, s = m.size; o.g.visible = !c.inside(); if (c.inside()) continue; o.t += dt; o.cd -= dt;
@@ -160,8 +160,11 @@ export function initMods(c) {
       <h3>🎨 そらの いろ</h3>${seg("sky", SKIES, r.sky)}<h3>✨ あるいた あとに</h3>${seg("trail", [["0","なし"],["1","🌈 にじの キラキラ"]], r.trail ? "1" : "0")}<h3>⚡ ルールMOD</h3>${seg("on", [["1","つかう"],["0","やすむ"]], r.on ? "1" : "0")}<p style="text-align:center;margin-top:12px"><button data-reset>↩️ ふつうに もどす</button></p>`; }
     else body = `<p class="note">MODを コードに して、ともだちに あげられるよ。コードを もらったら 下に はりつけてね</p>${D.list.length + D.worlds.length ? `<h3>📤 コードに する</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${D.list.map(m => `<button data-cp="${m.id}">🧩 ${esc(m.n)}</button>`).join("")}${D.worlds.map(w => `<button data-cp="${w.id}">🌍 ${esc(w.n)}</button>`).join("")}</div>` : `<p class="stat">まだ MODが ないよ。🧩 つくる から つくってね</p>`}
       <textarea data-out readonly hidden rows="3" aria-label="コード" style="width:100%;box-sizing:border-box;margin-top:8px;font-size:12px"></textarea><h3>📥 コードを もらう</h3><textarea data-in rows="3" placeholder="LMOD1:… ／ LWORLD1:…" aria-label="もらった コード" style="width:100%;box-sizing:border-box;font-size:14px"></textarea><p style="text-align:center"><button class="big" data-get>📥 MODを もらう</button></p>`;
-    c.openMenu(`<h2>🧩 MODメーカー</h2><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${k === tab}" style="flex:1 1 88px;white-space:nowrap;min-height:44px;padding:6px 4px;${k === tab ? "background:#ffd34d;color:#2b1c00" : ""}">${l}</button>`).join("")}</div>${body}<p style="text-align:center;margin-top:14px"><button data-close>とじる</button></p>`, "mod");
-    $("[data-close]").onclick = back; $$("[data-tab]").forEach(b => b.onclick = () => open(b.dataset.tab)); $$("[data-th]").forEach(q => drawIso(q, byId(q.dataset.th).v));
+    const inG = mine() && c.running(), off = inG && S().nomod, big = (v, t, on) => `<button data-use="${v}" aria-pressed="${on}" style="flex:1;min-height:48px;font-weight:bold;${on ? "background:#ffd34d;color:#2b1c00;border-color:#fff" : ""}">${t}</button>`;
+    const sw = inG ? `<div style="display:flex;gap:6px;margin-bottom:10px">${big("1", "🧩 MODあり", !off)}${big("0", "🚫 MODなし", off)}</div>` : "";
+    if (off) { c.openMenu(`<h2>🧩 MODメーカー</h2>${sw}<p class="stat">🚫 この せかいは いま <b>MODなし</b>。いつもの ルミテリアで あそべるよ</p><p class="note">つくった MODや だした ものは きえていないよ。「🧩 MODあり」を おすと ぜんぶ もどるよ。<br>せかいMODで つくった 山や 火山の かたちは そのままだよ</p><p style="text-align:center;margin-top:14px"><button data-close>とじる</button></p>`, "mod"); $("[data-close]").onclick = back; useBtns(); return; }
+    c.openMenu(`<h2>🧩 MODメーカー</h2>${sw}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${k === tab}" style="flex:1 1 88px;white-space:nowrap;min-height:44px;padding:6px 4px;${k === tab ? "background:#ffd34d;color:#2b1c00" : ""}">${l}</button>`).join("")}</div>${body}<p style="text-align:center;margin-top:14px"><button data-close>とじる</button></p>`, "mod");
+    useBtns(); $("[data-close]").onclick = back; $$("[data-tab]").forEach(b => b.onclick = () => open(b.dataset.tab)); $$("[data-th]").forEach(q => drawIso(q, byId(q.dataset.th).v));
     if (tab === "make") { $("[data-new]").onclick = openTempl; $$("[data-put]").forEach(b => b.onclick = () => put(byId(b.dataset.put))); $$("[data-ed]").forEach(b => b.onclick = () => { sl = 0; edit(byId(b.dataset.ed)); });
       if ($("[data-near]")) { $("[data-near]").onclick = () => { const o = [...objs].sort((a, b) => Math.hypot(a.x-P.x, a.z-P.z) - Math.hypot(b.x-P.x, b.z-P.z))[0]; if (o) { takeBack([o]); c.toast(`📦 「${esc(o.m.n)}」を しまった`); } open(); }; $("[data-all]").onclick = () => { takeBack([...objs]); puts().length = 0; c.save(); open(); }; } }
     if (tab === "rule") { $$("[data-r]").forEach(i => { i.oninput = () => { D.rules[i.dataset.r] = +i.value; $(`[data-rb="${i.dataset.r}"]`).textContent = "×" + i.value; }; i.onchange = store; }); segs((k, v) => { D.rules[k] = k === "sky" ? v : v === "1"; store(); open(); }); $("[data-reset]").onclick = () => { D.rules = { ...RDEF }; store(); open(); }; }
@@ -211,7 +214,7 @@ export function initMods(c) {
     if (t < .45) { const s = 1.3*(1 + Math.sin(t*40)*.12); o.a.scale.set(s, s, 1); o.a.position.y = o.y + t*1.2; continue; }
     if (!o.b.visible) { o.b.visible = true; o.a.visible = false; c.bits(o.x, o.y + .6, o.z, 0xffe14a, 10); }
     const u = t - .45, s = Math.min(1, u*5)*1.7*(1 + Math.max(0, .35 - u)*.8); o.b.scale.set(s, s, 1); o.b.position.y = o.y + .55 + Math.sin(Math.min(1, u/.7)*Math.PI*.5)*1.5; o.b.material.opacity = Math.min(1, (2.2 - t)*2.5); } }
-  function loot(src, x, z, pre = "", icon = "") { if (!mine()) return false; const wd = S().wmod?.dig || ""; if (wd === "off" || (!wd && !D.digs.on)) return false; let q = wd === "rand" ? { k:"@rand", n:1, p:1 } : digOf(src); if (!q) return false; if (Math.random() >= q.p) return true; if (q.k === "@rand") q = { ...q, k:roll() }; const y = c.groundAt(x, z) + .8;
+  function loot(src, x, z, pre = "", icon = "") { if (!live()) return false; const wd = S().wmod?.dig || ""; if (wd === "off" || (!wd && !D.digs.on)) return false; let q = wd === "rand" ? { k:"@rand", n:1, p:1 } : digOf(src); if (!q) return false; if (Math.random() >= q.p) return true; if (q.k === "@rand") q = { ...q, k:roll() }; const y = c.groundAt(x, z) + .8;
     const from = icon || DIGS.find(d => d[0] === src)[1].split(" ")[0]; let to = info(q.k)[0]; pre += `${from} ➡️ `;
     const coin = n => { c.addCoins(n); c.toast(`${pre}🪙 コイン +${c.yen(n)}`); };
     if (q.k === "@none") { pop(from, to, x, y, z); return true; }
@@ -240,6 +243,7 @@ export function initMods(c) {
     $$("[data-r]").forEach(i => { i.oninput = () => { w[i.dataset.r] = +i.value; $(`[data-rb="${i.dataset.r}"]`).textContent = "×" + i.value; }; i.onchange = () => { store(); map(); }; });
     segs((k, v) => { w[k] = k === "volc" || k === "step" ? v === "1" : k === "en" ? +v : v; store(); map(); mark(k, v); });
     $("[data-go]").onclick = () => c.create(w); $("[data-ok]").onclick = () => open("world"); let sure = false; $("[data-del]").onclick = e => { if (!sure) { sure = true; e.target.textContent = "⚠️ ほんとうに けす？"; return; } gone.add(w.id); D.worlds = D.worlds.filter(q => q !== w); store(); open("world"); }; }
+  const useBtns = () => $$("[data-use]").forEach(b => b.onclick = () => { const no = b.dataset.use === "0", s = S(); if (!!s.nomod === no) return; if (no) { offRide(true); s.nomod = true; } else delete s.nomod; bigT = fastT = 0; rebuild(); c.look(); c.save(); open(); c.toast(no ? "🚫 MODなしに したよ" : "🧩 MODありに したよ"); });
   const mark = (k, v) => $$(`[data-seg="${k}"]`).forEach(b => { const on = b.dataset.v === v; b.setAttribute("aria-pressed", on); b.style.background = on ? "#ffd34d" : ""; b.style.color = on ? "#2b1c00" : ""; b.style.borderColor = on ? "#fff" : ""; });
   function takeAll(m) { if (mine() && c.running()) { takeBack(objs.filter(o => o.m === m)); S().mods = puts().filter(e => e.m !== m.id); c.save(); } geos.get(m.id)?.g.dispose(); geos.delete(m.id); }
   function refresh(m) { const l = objs.filter(o => o.m === m); if (l.includes(ride)) offRide(true); for (const o of l) { scene.remove(o.g); objs.splice(objs.indexOf(o), 1); spawn(o.e); } }
