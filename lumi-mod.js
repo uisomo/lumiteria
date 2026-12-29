@@ -8,7 +8,7 @@ const ACTS = [["none","なにも しない"],["ride","🏇 のれる"],["jump","
 const SKIES = [["","ふつう"],["#ff8fc8","ピンク"],["#8a4dff","むらさき"],["#ff7a2a","オレンジ"],["#3ee08a","みどり"],["#10183a","よる"],["rainbow","🌈 にじいろ"]];
 const RULES = [["spd","🏃 はしる はやさ",.5,3,.25],["jump","🦘 ジャンプの ちから",.5,4,.25],["grav","🌍 じゅうりょく",.2,2,.1],["size","📏 からだの おおきさ",.3,3,.1]];
 // ⛏️ ほるMOD：なにを ほったら（きったら）なにが でるか
-const DIGS = [["g1","🟫 じめん（あさい）","🟫つち・🪨石"],["g2","🕳️ じめん（3m より ふかい）","🪨石・🔩てつ"],["g3","⛏️ じめん（6m より ふかい）","🪨石・🔩てつ・🥇きん"],["g4","💎 じめん（10m より ふかい）","🥇きん・💎ダイヤ・💚エメラルド・♦️ルビー"],["tree","🌳 き","🪵木・🍎りんご"],["rock","🪨 いわ","🪨石"],["ore","🔩 てつこうせき","🔩てつ"],["bush","🍓 いちごの しげみ","🍓いちご"],["mush","🍄 きのこ","🍄きのこ"]];
+const DIGS = [["g1","🟫 じめん（あさい）","🟫つち・🪨石"],["g2","🕳️ じめん（3m より ふかい）","🪨石・🔩てつ"],["g3","⛏️ じめん（6m より ふかい）","🪨石・🔩てつ・🥇きん"],["g4","💎 じめん（10m より ふかい）","🥇きん・💎ダイヤ・💚エメラルド・♦️ルビー"],["tree","🌳 き","🪵木・🍎りんご"],["rock","🪨 いわ","🪨石"],["ore","🔩 てつこうせき","🔩てつ"],["bush","🍓 いちごの しげみ","🍓いちご"],["mush","🍄 きのこ","🍄きのこ"],["crop","🥕 そだった やさい","🥕やさい・🌱たね"],["bld","🏠 こわした たてもの","🪵たてものの ざいりょう"],["enemy","👾 たおした てき","🍓いちご"]];
 const DSP = [["@coin","🪙","コイン"],["@animal","🐾","どうぶつ"],["@mod","🧩","じぶんの MOD"],["@party","🎉","はなふぶき"],["@none","💨","なにも でない"]], DNUM = [[1,"1こ"],[3,"3こ"],[10,"10こ"],[50,"50こ"]], DPR = [[.2,"🍀 たまに"],[.5,"🌗 はんぶん"],[1,"💯 かならず"]];
 function cleanDigs(o) { const r = { on:o?.on !== false, map:{} }; for (const [k] of DIGS) { const q = o?.map?.[k]; if (q && typeof q === "object" && typeof q.k === "string" && /^@?[A-Za-z0-9]{1,20}$/.test(q.k)) r.map[k] = { k:q.k, n:pick(DNUM, q.n, 1), p:pick(DPR, q.p, 1) }; } return r; }
 const RDEF = { on:true, spd:1, jump:1, grav:1, size:1, sky:"", trail:false };
@@ -127,6 +127,7 @@ export function initMods(c) {
 
   // ---------- まいフレーム ----------
   function tick(dt) {
+    popTick(dt);
     if (worldOf !== S()) { worldOf = S(); bigT = fastT = 0; rebuild(); } clock += dt; bigT = Math.max(0, bigT - dt); fastT = Math.max(0, fastT - dt); const R = rules(), t = clock;
     const sky = R.sky || S()?.wmod?.sky; if (sky) { if (sky === "rainbow") tc.setHSL(t*.04 % 1, .8, .6); else tc.set(sky); scene.fog.color.lerp(tc, .6); c.sky.hor.value.lerp(tc, .6); c.sky.top.value.lerp(tc, .6); }
     if (R.trail && !c.inside() && (trailT -= dt) <= 0) { trailT = .16; if (Math.hypot(P.x - (tick.x ?? P.x), P.z - (tick.z ?? P.z)) > .3) c.bits(P.x, P.y + .3, P.z, [0xe5342f,0xff8a1f,0xffd92e,0x7ddb3c,0x2f86ff,0x9a4dff][clock*6 % 6 | 0], 2); tick.x = P.x; tick.z = P.z; }
@@ -144,7 +145,7 @@ export function initMods(c) {
   // ---------- がめん ----------
   const back = () => c.running() ? c.closeMenu() : c.title();
   const seg = (k, list, v) => `<div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(([a, t]) => `<button data-seg="${k}" data-v="${a}" aria-pressed="${a === v}" style="min-height:42px;${a === v ? "background:#ffd34d;color:#2b1c00;border-color:#fff" : ""}">${t}</button>`).join("")}</div>`;
-  function open(t) { if (t) tab = t; const n = mine() && c.running() ? puts().length : 0, tabs = [["make","🧩 もの"],["world","🌍 せかい"],["dig","⛏️ ほる"],["rule","⚡ ルール"],["code","🎁 コード"]]; let body = "";
+  function open(t) { if (t) tab = t; const n = mine() && c.running() ? puts().length : 0, tabs = [["make","🧩 もの"],["world","🌍 せかい"],["dig","⛏️ ほる・💥 こわす"],["rule","⚡ ルール"],["code","🎁 コード"]]; let body = "";
     if (tab === "make") body = `<p class="note">ブロックで すきな かたちを つくって、うごきと のうりょくを えらぼう！</p><p style="text-align:center"><button class="big" data-new>➕ あたらしく つくる</button></p>
       <div class="opts">${D.list.map(m => `<div class="opt" style="text-align:center"><canvas data-th="${m.id}" width="130" height="130" style="width:100%;height:auto;max-width:130px"></canvas><b>${esc(m.n)}</b><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px">${c.running() ? `<button data-put="${m.id}">🌍 だす</button>` : ""}<button data-ed="${m.id}">✏️ なおす</button></div></div>`).join("")}</div>
       ${c.running() ? n ? `<p class="stat">🌍 せかいに でている MOD：<b>${n}</b>こ（${MAX_PUT}こまで）</p><p style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button data-near>📦 いちばん ちかいのを しまう</button><button data-all>📦 ぜんぶ しまう</button></p>` : "" : `<p class="note">つくった MODは、せかいに はいって 🧩 MODボタンから だせるよ</p>`}`;
@@ -153,7 +154,7 @@ export function initMods(c) {
       <p class="note">⛰️ やまの たかさや 🌋かざんなどの「かたち」は、あたらしい せかいを つくる ときに えらべるよ（タイトルの 🧩 MODメーカー → 🌍 せかい）</p>`; } }
     else if (tab === "world") body = `<p class="note">やまや うみ、いろ、じかんを えらんで じぶんだけの せかいを つくろう！</p><p style="text-align:center"><button class="big" data-wnew>➕ せかいMODを つくる</button></p>
       <div class="opts">${D.worlds.map(w => `<div class="opt" style="text-align:center"><canvas data-wth="${w.id}" width="96" height="96" style="width:100%;height:auto;max-width:130px;border-radius:12px"></canvas><b>${esc(w.n)}</b><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px"><button data-wgo="${w.id}">▶ つかう</button><button data-wed="${w.id}">✏️ なおす</button></div></div>`).join("")}</div>`;
-    else if (tab === "dig") body = `<p class="note">なにを ほったら なにが でるか、じぶんで きめよう！（じぶんの せかいで きくよ）</p>${DIGS.map(([k, l, d]) => { const q = digOf(k), i = q && info(q.k); return `<div class="row"><div class="grow"><b>${l}</b><small>${q ? `→ ${i[0]} ${esc(i[1])}${numbered(q.k) ? ` ×${q.n}` : ""}（${DPR.find(p => p[0] === q.p)[1]}）` : `ふつう：${d}`}</small></div><button data-dg="${k}" style="${q ? "background:#ffd34d;color:#2b1c00" : ""}">✏️ かえる</button></div>`; }).join("")}
+    else if (tab === "dig") body = `<p class="note">ほったもの・こわしたものが なにに かわって でてくるか、じぶんで きめよう！（じぶんの せかいで きくよ）</p>${DIGS.map(([k, l, d]) => { const q = digOf(k), i = q && info(q.k); return `<div class="row"><div class="grow"><b>${l}</b><small>${q ? `→ ${i[0]} ${esc(i[1])}${numbered(q.k) ? ` ×${q.n}` : ""}（${DPR.find(p => p[0] === q.p)[1]}）` : `ふつう：${d}`}</small></div><button data-dg="${k}" style="${q ? "background:#ffd34d;color:#2b1c00" : ""}">✏️ かえる</button></div>`; }).join("")}
       <h3>⛏️ ほるMOD</h3>${seg("don", [["1","つかう"],["0","やすむ"]], D.digs.on ? "1" : "0")}<p style="text-align:center;margin-top:12px"><button data-dreset>↩️ ぜんぶ ふつうに もどす</button></p>`;
     else if (tab === "rule") { const r = D.rules; body = `<p class="note">ゲームの ルールを すきなように かえよう！（じぶんの せかいの そとを あるく ときに きくよ）</p>${RULES.map(([k, l, a, b, s]) => `<label class="row"><span class="grow">${l}</span><input type="range" data-r="${k}" min="${a}" max="${b}" step="${s}" value="${r[k]}" style="flex:1.2;min-height:40px"><b data-rb="${k}" style="width:3.6em;text-align:right">×${r[k]}</b></label>`).join("")}
       <h3>🎨 そらの いろ</h3>${seg("sky", SKIES, r.sky)}<h3>✨ あるいた あとに</h3>${seg("trail", [["0","なし"],["1","🌈 にじの キラキラ"]], r.trail ? "1" : "0")}<h3>⚡ ルールMOD</h3>${seg("on", [["1","つかう"],["0","やすむ"]], r.on ? "1" : "0")}<p style="text-align:center;margin-top:12px"><button data-reset>↩️ ふつうに もどす</button></p>`; }
@@ -200,18 +201,27 @@ export function initMods(c) {
   // ---------- ⛏️ ほるMOD ----------
   const has = k => Object.prototype.hasOwnProperty.call(c.ITEMS, k), info = k => { const s = DSP.find(q => q[0] === k); return s ? [s[1], s[2]] : c.ITEMS[k]; }, numbered = k => k[0] !== "@" || k === "@coin";
   const digOf = k => { const q = D.digs.map[k]; return q && (q.k[0] === "@" ? DSP.some(s => s[0] === q.k) : has(q.k)) ? q : null; };
-  function loot(src, x, z, pre = "") { if (!mine() || !D.digs.on) return false; const q = digOf(src); if (!q) return false; if (Math.random() >= q.p) return true; const y = c.groundAt(x, z) + .8;
+  // ✨ ほったもの・こわしたものが、ポンッと べつの ものに かわって とびでる
+  const pops = [];
+  function pop(a, b, x, y, z) { if (pops.length >= 24) { const o = pops.shift(); scene.remove(o.a, o.b); } const A = c.emojiSprite(a, 1.3), B = c.emojiSprite(b, 1.3); B.visible = false; A.position.set(x, y + .6, z); B.position.set(x, y + .6, z); scene.add(A, B); pops.push({ a:A, b:B, x, y:y + .6, z, t:0 }); }
+  function popTick(dt) { for (let i = pops.length; i--;) { const o = pops[i]; o.t += dt; const t = o.t;
+    if (t > 2.2 || c.inside()) { scene.remove(o.a, o.b); o.a.material.dispose(); o.b.material.dispose(); pops.splice(i, 1); continue; }
+    if (t < .45) { const s = 1.3*(1 + Math.sin(t*40)*.12); o.a.scale.set(s, s, 1); o.a.position.y = o.y + t*1.2; continue; }
+    if (!o.b.visible) { o.b.visible = true; o.a.visible = false; c.bits(o.x, o.y + .6, o.z, 0xffe14a, 10); }
+    const u = t - .45, s = Math.min(1, u*5)*1.7*(1 + Math.max(0, .35 - u)*.8); o.b.scale.set(s, s, 1); o.b.position.y = o.y + .55 + Math.sin(Math.min(1, u/.7)*Math.PI*.5)*1.5; o.b.material.opacity = Math.min(1, (2.2 - t)*2.5); } }
+  function loot(src, x, z, pre = "", icon = "") { if (!mine() || !D.digs.on) return false; const q = digOf(src); if (!q) return false; if (Math.random() >= q.p) return true; const y = c.groundAt(x, z) + .8;
+    const from = icon || DIGS.find(d => d[0] === src)[1].split(" ")[0]; let to = info(q.k)[0]; pre += `${from} ➡️ `;
     const coin = n => { c.addCoins(n); c.toast(`${pre}🪙 コイン +${c.yen(n)}`); };
-    if (q.k === "@none") return true;
+    if (q.k === "@none") { pop(from, to, x, y, z); return true; }
     if (q.k === "@coin") coin(q.n*10);
     else if (q.k === "@party") for (const k of [5,7,8,11,14]) c.bits(x, y, z, parseInt(PAL[k].slice(1), 16), 7);
-    else if (q.k === "@animal") { const a = c.popAnimal(x, z); if (a) { c.bits(x, y, z, 0xffe14a, 12); c.toast(`${pre}${a.icon} ${a.name}が でてきた！`); } else coin(10); }
-    else if (q.k === "@mod") { const L = D.list.filter(m => m.v !== EMPTY); if (L.length && puts().length < MAX_PUT) { const m = L[Math.random()*L.length | 0], e = { m:m.id, x, z, r:P.face + Math.PI }; puts().push(e); spawn(e); c.bits(x, y, z, 0xffe14a, 12); c.toast(`${pre}🧩 「${esc(m.n)}」が でてきた！`); } else coin(10); }
-    else { c.gain(q.k, q.n, pre); c.bits(x, y, z, 0xffe14a, 8); }
-    return true; }
+    else if (q.k === "@animal") { const a = c.popAnimal(x, z); if (a) { to = a.icon; c.toast(`${pre}${a.icon} ${a.name}が でてきた！`); } else coin(10); }
+    else if (q.k === "@mod") { const L = D.list.filter(m => m.v !== EMPTY); if (L.length && puts().length < MAX_PUT) { const m = L[Math.random()*L.length | 0], e = { m:m.id, x, z, r:P.face + Math.PI }; puts().push(e); spawn(e); c.toast(`${pre}🧩 「${esc(m.n)}」が でてきた！`); } else coin(10); }
+    else c.gain(q.k, q.n, pre);
+    pop(from, to, x, y, z); return true; }
   function editDig(k) { const src = DIGS.find(d => d[0] === k), q = { ...(digOf(k) || { k:"", n:1, p:1 }) }, L = Object.entries(c.ITEMS).filter(([, v]) => !/たてもの/.test(v[1]));
     const cell = (id, ic, n) => `<button class="opt${q.k === id ? " sel" : ""}" data-it="${id}" style="text-align:center;padding:8px 4px"><span class="ic" style="font-size:26px">${ic}</span><small>${esc(n)}</small></button>`, grid = 'class="opts" style="grid-template-columns:repeat(auto-fill,minmax(82px,1fr))"';
-    c.openMenu(`<h2>⛏️ ${src[1]}から…</h2><h3>🎲 どのくらい でる？</h3>${seg("p", DPR, q.p)}<h3>🔢 いくつ でる？</h3>${seg("n", DNUM, q.n)}<p class="note">コインは この かずの 10ばい でるよ。🐾・🧩・🎉は いつも 1つ</p><h3>✨ なにが でる？</h3><div ${grid}>${cell("", "↩️", "ふつう")}${DSP.map(s => cell(...s)).join("")}</div><h3>🎒 もちもの</h3><div ${grid}>${L.map(([id, v]) => cell(id, v[0], v[1])).join("")}</div><p style="text-align:center;position:sticky;bottom:-20px;background:var(--panel);padding:10px 0;margin-bottom:0"><button class="big" data-ok>✅ きめた</button></p>`, "mod");
+    c.openMenu(`<h2>⛏️ ${src[1]}が…</h2><h3>🎲 どのくらい でる？</h3>${seg("p", DPR, q.p)}<h3>🔢 いくつ でる？</h3>${seg("n", DNUM, q.n)}<p class="note">コインは この かずの 10ばい でるよ。🐾・🧩・🎉は いつも 1つ</p><h3>✨ なにに かわる？</h3><div ${grid}>${cell("", "↩️", "ふつう")}${DSP.map(s => cell(...s)).join("")}</div><h3>🎒 もちもの</h3><div ${grid}>${L.map(([id, v]) => cell(id, v[0], v[1])).join("")}</div><p style="text-align:center;position:sticky;bottom:-20px;background:var(--panel);padding:10px 0;margin-bottom:0"><button class="big" data-ok>✅ きめた</button></p>`, "mod");
     const put = () => { if (q.k) D.digs.map[k] = { ...q }; else delete D.digs.map[k]; store(); };
     segs((g, v) => { q[g] = +v; mark(g, v); put(); }); $$("[data-it]").forEach(b => b.onclick = () => { q.k = b.dataset.it; $$("[data-it]").forEach(x => x.classList.toggle("sel", x === b)); put(); }); $("[data-ok]").onclick = () => open("dig"); }
   const newSeed = () => Math.random()*1e9 | 0;

@@ -1519,7 +1519,7 @@ function spawnEnemy(night, at, fk) {
 function killEnemy(e, reward) {
   if (!enemies.includes(e)) return;
   scene.remove(e.g); enemies.splice(enemies.indexOf(e), 1);
-  if (reward) { cnt("kills"); bits(e.x, groundAt(e.x,e.z)+.6, e.z, 0x8a6fb0, 14); if (Math.random() < .5) gain("berry", 1); }
+  if (reward) { cnt("kills"); bits(e.x, groundAt(e.x,e.z)+.6, e.z, 0x8a6fb0, 14); if (!MODS.loot("enemy", e.x, e.z, "", (e.K || EKINDS.kage).icon) && Math.random() < .5) gain("berry", 1); }
 }
 function hitEnemy(e, dmg, ax, az, who="") {
   e.hp -= dmg; e.flash = .15; const a = Math.atan2(e.z-az, e.x-ax); e.x += Math.cos(a)*1.8; e.z += Math.sin(a)*1.8;
@@ -2057,8 +2057,10 @@ function farmAct(b) {
   }
   if (cropGrow(b) < 1) return toast(farmHint(b));
   const k = b.crop.k, n = 2 + (Math.random() < .4 ? 1 : 0) + Math.floor((meta.wlv||0) / 3) + (S.job === "nouka" ? 2 : 0); b.crop = null;
-  bits(b.x, groundAt(b.x,b.z)+.8, b.z, 0x7bd36b, 14); gain(k, n, "🌾 "); cnt("harvest");
-  if (Math.random() < .7) gain("seed", 1 + (Math.random() < .3 ? 1 : 0), "🌾 ");
+  bits(b.x, groundAt(b.x,b.z)+.8, b.z, 0x7bd36b, 14); cnt("harvest");
+  const chg = MODS.loot("crop", b.x, b.z, "", ITEMS[k][0]);   // 🥕 MODで かわる
+  if (!chg) gain(k, n, "🌾 ");
+  if (!chg && Math.random() < .7) gain("seed", 1 + (Math.random() < .3 ? 1 : 0), "🌾 ");
   addCoins(Math.round(3 * coinRate()));
 }
 let farmT = 0;
@@ -2688,6 +2690,7 @@ function placeCurrent() {
     if (!b) return toast(buildMode === "fold" ? "ちかくに しまえる 家や かぐが ないよ" : "ちかくに こわせる たてものが ないよ");
     scene.remove(b.group); S.builds.splice(S.builds.indexOf(b),1); rebuildColliders(); mpSend({ t:"unbuild", type:b.type, x:b.x, z:b.z });
     if (buildMode === "fold" || BUILDS[b.type].furn) { if (BUILDS[b.type].kind === "house") cnt("fold"); S.inv[b.type] = (S.inv[b.type]||0) + 1; bits(b.x, groundAt(b.x,b.z)+1, b.z, 0x6fb7c9, 16); toast(`🎒 ${BUILDS[b.type].name} を もちものに しまった（4 もちもの から また たてられる）`); return; }
+    if (MODS.loot("bld", b.x, b.z, "", BUILDS[b.type].icon)) { bits(b.x, groundAt(b.x,b.z)+2, b.z, 0xb98250, 30); return toast(`💥 ${BUILDS[b.type].name} を こわした！`); }   // 🏠 MODで かわる
     const c = { ...BUILDS[b.type].cost }; if (S.job === "daiku" && !BUILDS[b.type].fixed) for (const k in c) c[k] = Math.ceil(c[k]/2);
     dropMaterials(c, b.x, b.z);
     bits(b.x, groundAt(b.x,b.z)+2, b.z, 0xb98250, 30); toast(`💥 ${BUILDS[b.type].name} を こわした！ ざいりょうが おちてきた。ちかづいて ひろおう`); return;
@@ -3919,8 +3922,8 @@ const MEDS = {
   medall:  { ic:"🧪", name:"まんのうやく", cures:"all", hp:50, desc:"びょうきも けがも なおって ❤️+50" },
 };
 const MED_MAKE = [ { id:"medcold", cost:{ mush:1, berry:2 } }, { id:"bandage", cost:{ wool:1 } }, { id:"medall", cost:{ apple:1, mush:1, water:1 } } ];
-const ILL = { sick:{ ic:"🤒", name:"びょうき", dmg:10, med:"medcold" }, hurt:{ ic:"🤕", name:"けが", dmg:5, med:"bandage" } };
-let illGrace = 90, illT = 0;
+const ILL = { sick:{ ic:"🤒", name:"びょうき", dmg:2, med:"medcold" }, hurt:{ ic:"🤕", name:"けが", dmg:1, med:"bandage" } };
+let illGrace = 300, illT = 0;   // なりにくく：びょうきは だいたい 90ぷんに 1かい、なおったら 10ぷんは ならない
 function getIll(kind, why) {
   if (S.ill || inside === HEAVEN) return;
   S.ill = kind; const I = ILL[kind], M = MEDS[I.med];
@@ -3940,7 +3943,7 @@ function useMed(k) {
 function updateIll(dt) {   // ときどき びょうきや けがに なる。ベッドで ねるか くすりで なおるまで HPが へりつづける
   if (inside === HEAVEN) { if (S.ill) cureIll("てんごくの ひかり"); return; }
   if (S.ill) {
-    const I = ILL[S.ill]; S.hp -= I.dmg * dt; P.hurtT = 6;
+    const I = ILL[S.ill]; illGrace = 600; S.hp -= I.dmg * dt; P.hurtT = 6;
     if (S.hp <= 0) { S.hp = 0; S.ill = null;
       deathChoice(`${I.ic} ${I.name}で たおれてしまった…`, `${esc(S.name)} は ${I.name}が なおらなくて たおれてしまった。`,
         `💡 ${I.name}に なったら すぐに 🛏️ベッドで ねるか、${MEDS[I.med].ic}${MEDS[I.med].name}を つかおう（3）。くすりは 🏥くすり・かじやで もらえるよ`); }
@@ -3948,8 +3951,8 @@ function updateIll(dt) {   // ときどき びょうきや けがに なる。�
   }
   if ((illGrace -= dt) > 0 || (illT += dt) < 1) return; illT = 0;
   const risk = (S.job === "isha" ? .35 : 1) * (1 + (S.hunger >= 5 ? 1 : 0) + ((S.dirt||0) >= 3 ? 1 : 0) + (P.swim ? 1 : 0));
-  if (Math.random() < risk / 1500) return getIll("sick", "かぜを ひいて びょうきに なっちゃった！");
-  if (!inside && Math.random() < 1 / 2400) getIll("hurt", "ころんで けがを しちゃった！");
+  if (Math.random() < risk / 5400) return getIll("sick", "かぜを ひいて びょうきに なっちゃった！");
+  if (!inside && Math.random() < 1 / 7200) getIll("hurt", "ころんで けがを しちゃった！");
 }
 
 // ====== 🏥⚒️ くすり・かじや（くすりや と かじや が ひとつに。🧬しんか も ここ） ======
@@ -5150,7 +5153,7 @@ function update(dt) {
     }
     if (driving) { if (Math.abs(driving.v) > 4 && pd < CARS[driving.d.kind].len*.5 + .6) { hitEnemy(e, 60, P.x, P.z, "🚗 ドーン！ "); } continue; }
     if (!S.kage && pd < (1.1 + .3*sc) * Math.max(1, K.sz*.8) && e.cd <= 0 && Math.abs(e.g.position.y - (P.y+.6)) < 1.6 + K.sz) {
-      e.cd = 1; S.hp -= K.dmg; P.hurtT = 6; if (Math.random() < .15) getIll("hurt", `${K.name}に こうげきされて けがを しちゃった！`); $("#hurt").style.opacity = 1; setTimeout(() => $("#hurt").style.opacity = 0, 250);
+      e.cd = 1; S.hp -= K.dmg; P.hurtT = 6; if (illGrace <= 0 && Math.random() < .04) getIll("hurt", `${K.name}に こうげきされて けがを しちゃった！`); $("#hurt").style.opacity = 1; setTimeout(() => $("#hurt").style.opacity = 0, 250);
       if (S.hp <= 0) { S.hp = 0; return deathChoice("💥 やられてしまった…", `${esc(S.name)} は ${K.name}に やられてしまった。`, ""); }
     }
   }
@@ -5427,7 +5430,7 @@ function startGame() {
   initCars(); showFire(); seasonFxKey = null;
   setTimeout(() => { const se = SEASONS[seasonNow()]; toast(`${se.ic} いまは ${se.n}！ ${{ haru:"さくらが まっているよ", natsu:"よるは ほたるが ひかるよ", aki:"もみじが まっかだよ", fuyu:"ゆきが ふっているよ" }[seasonNow()]}`); }, 4500);
   checkEvent(true); setTimeout(() => { const E = curEvent(); toast(`${E.icon} いまは ${E.name} イベント中！ 📋 ミッションを みてね`); }, 2500);
-  hero = buildHero(); scene.add(hero.g); dressHero(); illGrace = 90; santaT = 0;
+  hero = buildHero(); scene.add(hero.g); dressHero(); illGrace = 300; santaT = 0;
   P.x = S.p.x; P.z = S.p.z; P.y = Math.max(S.p.y, groundAt(P.x,P.z)); P.face = Math.PI; yaw = 0;
   friend = makeHuman(0x27ae60, "friend"); scene.add(friend.g);
   const fl = labelSprite("🤝 " + S.friendName); fl.position.y = 2.35; friend.g.add(fl); friend.g.visible = S.friendOn;
@@ -7760,7 +7763,7 @@ function worldPreview(cv, w) {   // 🌍 うえから みた ちず（タイト�
       g.fillStyle = h < .2 ? sea : `rgb(${terrainColor(x, z, h, false).map(c => clamp(c*k*255, 0, 255) | 0)})`; g.fillRect(i*q, j*q, q + 1, q + 1); } }
   finally { WPRE = was; setCOL(); }
 }
-const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); }, create:w => { closeMenu(); showCreate(nextSlot(), w); }, look:applyWorldLook, preview:worldPreview, ITEMS, gain, addCoins, yen, popAnimal:(x, z) => { if (animals.length >= 45) return null; const k = pickOne(Object.keys(ANIMALS).filter(k => k !== "dragon")); spawnAnimal(k, x, z, false); return ANIMALS[k]; } });   // 🧩 MODメーカー（lumi-mod.js）
+const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); }, create:w => { closeMenu(); showCreate(nextSlot(), w); }, look:applyWorldLook, preview:worldPreview, ITEMS, gain, addCoins, yen, emojiSprite, popAnimal:(x, z) => { if (animals.length >= 45) return null; const k = pickOne(Object.keys(ANIMALS).filter(k => k !== "dragon")); spawnAnimal(k, x, z, false); return ANIMALS[k]; } });   // 🧩 MODメーカー（lumi-mod.js）
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
 window.__dbg.ex = { MODS, animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
