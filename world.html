@@ -312,7 +312,7 @@
 <script type="module">function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const s=n<0?"-":"",a=Math.abs(n);if(a<1e4)return s+(Math.round(a*10)/10).toLocaleString();if(a>=1e72)return s+yen(a/1e68)+"無量大数";const U=["","万","億","兆","京","垓","秭","穣","溝","澗","正","載","極","恒河沙","阿僧祇","那由他","不可思議","無量大数"];let i=0,x=a;while(x>=1e4&&i<U.length-1){x/=1e4;i++}x=x<10?Math.floor(x*100+1e-6)/100:x<100?Math.floor(x*10+1e-6)/10:Math.floor(x+1e-9);return s+x.toLocaleString()+U[i];}
 
 import * as THREE from "three";
-import { initMods } from "./lumi-mod.js";
+import { initMods, WTHEMES, WSEAS, WPRESETS, cleanWorld } from "./lumi-mod.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -708,10 +708,19 @@ function vnoise(x,z) { const xi = Math.floor(x), zi = Math.floor(z), xf = x-xi, 
   const a = hash(xi,zi), b = hash(xi+1,zi), c = hash(xi,zi+1), d = hash(xi+1,zi+1); return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v; }
 function fbm(x,z,oct=4) { let s=0, amp=1, f=1, t=0; for (let i=0;i<oct;i++) { s += vnoise(x*f + i*31.7, z*f + i*17.3)*amp; t += amp; amp *= .5; f *= 2; } return s/t; }
 
+// 🌍 せかいMOD：S.wmod が ある せかいは、かたち・いろ・じかんなどが かわる（ない せかいは まえと おなじ）
+let WPRE = null; const WM = () => WPRE || S?.wmod || null, VOLC = { x:-70, z:-165, r:60 };
+const WTIME = { asa:.29, hiru:.5, yuu:.735, yoru:0 }, worldTime = () => WTIME[S?.wmod?.time] ?? realTime();
 function baseH(x,z) {
-  let h = 2.5 + (fbm(x*.012, z*.012) - .5) * 11;
-  h += smooth(-70,-210,z) * (6 + fbm(x*.025+50, z*.025, 5) * 46);   // 北の山
-  h += smooth(110,220,x) * (3 + fbm(x*.03, z*.03+80) * 10);          // 東の雪の丘
+  const w = WM(), wh = w ? w.hill : 1;
+  let h = 2.5 + (fbm(x*.012, z*.012) - .5) * 11 * wh;
+  h += smooth(-70,-210,z) * (6 + fbm(x*.025+50, z*.025, 5) * 46) * (w ? w.mnt : 1);   // 北の山
+  h += smooth(110,220,x) * (3 + fbm(x*.03, z*.03+80) * 10) * wh;          // 東の雪の丘
+  if (w) {
+    if (w.volc) { const d = Math.hypot(x-VOLC.x, z-VOLC.z); if (d < VOLC.r + 2) { h = Math.max(h, 2 + 48*smooth(VOLC.r, 9, d)); h -= smooth(13, 4, d) * 12; } }   // 🌋 かざん
+    if (w.step) { const q = h/2, f = Math.floor(q); h = (f + smooth(.7, 1, q-f)) * 2; }   // 🧱 だんだん
+    if (w.mnt > 1 && h > 58) h = 58;
+  }
   if (h < 2) h = 2 - (2 - h)*.12;                                    // りくの なかに みずうみが できない ように、ひくい ところを もちあげる（いつも LAND_H より たかい）
   h -= smooth(120,215,z) * 16;                                       // 南の海
   h -= smooth(240,295,Math.hypot(x,z)) * 25;                         // 世界のはしは海
@@ -780,7 +789,7 @@ let running = false, menuOpen = false, menuKind = null;
 const SEG = 300, SIZE = 600, STEP = SIZE/SEG, HALF = SIZE/2, NV = SEG+1;
 const hs = new Float32Array(NV*NV), origH = new Float32Array(NV*NV);   // origH：ほるまえの もとの たかさ
 let landTex = null;   // りくの ばしょ（ほった あなに 水が はいらないように する）
-let terrainGeo, waterGeo, waterMesh, waterT = 0;
+let terrainGeo, waterGeo, waterMesh, farMesh, waterT = 0;
 function updateWater(dt) {
   if (!waterGeo) return; waterT += dt;
   const sx = Math.round(P.x/5)*5, sz = Math.round(P.z/5)*5; waterMesh.position.set(sx, 0, sz);
@@ -792,9 +801,15 @@ function updateWater(dt) {
 
 // ====== 地形 ======
 const COL = { sand:[.87,.8,.56], grass:[.42,.7,.3], forest:[.25,.52,.22], rock:[.53,.51,.5], snow:[.95,.97,1], dirt:[.5,.35,.2], wet:[.6,.56,.42] };
+const COL0 = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, [...v]])), wTheme = () => { const w = WM(); return w && w.th !== "normal" ? WTHEMES[w.th] : null; };
+function setCOL() { Object.assign(COL, COL0, wTheme()?.col || {}); }
+const seaCol = far => { const w = WM(), q = w?.sea ? WSEAS[w.sea]?.[1] : wTheme()?.sea; return q ?? (far ? 0x2a74b8 : 0x2f86cf); };
+function hslRgb(h, s, l) { h = (h % 1 + 1) % 1; const f = n => { const k = (n + h*12) % 12; return l - s*Math.min(l, 1-l)*Math.max(-1, Math.min(k-3, 9-k, 1)); }; return [f(0), f(8), f(4)]; }
 function terrainColor(x,z,h,dug) {
-  const v = .88 + fbm(x*.15, z*.15, 2) * .24;
+  const v = .88 + fbm(x*.15, z*.15, 2) * .24, w = WM();
   let c;
+  if (w?.volc && !dug) { const d = Math.hypot(x-VOLC.x, z-VOLC.z); if (d < 9) return [1, .32, .05]; if (d < VOLC.r - 6 && h > 8) return [.32*v, .25*v, .25*v]; }
+  if (w?.th === "rainbow" && !dug && h >= .9) { const q = hslRgb((x + z)*.006, .62, .62); return [q[0]*v, q[1]*v, q[2]*v]; }
   if (dug) c = COL.dirt;
   else if (h < -.4) c = COL.wet;
   else if (h < .9) c = COL.sand;
@@ -836,18 +851,23 @@ function buildTerrain() {
   terrainGeo.setIndex(new THREE.BufferAttribute(idx,1));
   terrainGeo.computeVertexNormals();
   const m = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ vertexColors:true })); m.receiveShadow = true; scene.add(m);
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(2000,2000), new THREE.MeshStandardMaterial({ color:0x2a74b8, roughness:.25, metalness:.1, transparent:true, opacity:.85 }));
+  const far = farMesh = new THREE.Mesh(new THREE.PlaneGeometry(2000,2000), new THREE.MeshStandardMaterial({ color:seaCol(true), roughness:.25, metalness:.1, transparent:true, opacity:.85 }));
   { const data = new Uint8Array(NV*NV*4); for (let i=0;i<NV*NV;i++) data[i*4] = origH[i] > LAND_H ? 255 : 0;
     landTex = new THREE.DataTexture(data, NV, NV, THREE.RGBAFormat); landTex.magFilter = landTex.minFilter = THREE.LinearFilter; landTex.needsUpdate = true; }
   maskWater(far.material);
   far.rotation.x = -Math.PI/2; far.position.y = -.12; scene.add(far);
   // なみうつ 水（プレイヤーの まわりだけ うごく）
   waterGeo = new THREE.PlaneGeometry(520, 520, 104, 104); waterGeo.rotateX(-Math.PI/2);
-  waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({ color:0x2f86cf, roughness:.12, metalness:.15, transparent:true, opacity:.8 }));
+  waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshStandardMaterial({ color:seaCol(false), roughness:.12, metalness:.15, transparent:true, opacity:.8 }));
   maskWater(waterMesh.material); waterMesh.receiveShadow = true; scene.add(waterMesh);
   buildIsland();
 }
 const LAND_H = 1.2;   // もとの たかさが これより たかい ところは りく（ほっても 水は でない）
+function applyWorldLook() {   // 🌍 あそんでいる とちゅうで いろを かえる
+  setCOL(); const pos = terrainGeo.attributes.position, col = terrainGeo.attributes.color;
+  for (let i=0;i<NV*NV;i++) { const d = S.digs[i] || 0; col.setXYZ(i, ...terrainColor(pos.getX(i), pos.getZ(i), hs[i], d !== 0)); }
+  col.needsUpdate = true; farMesh.material.color.setHex(seaCol(true)); waterMesh.material.color.setHex(seaCol(false)); tuftColors(); applySeasonColors(); mapT = 0;
+}
 function maskWater(mat) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.landTex = { value: landTex };
@@ -907,7 +927,7 @@ const OBJ_INFO = {
   mush:  { name:"きのこ",       hp:1, verb:"とる" },
 };
 function genObjects() {
-  const r = rng(S.seed*7 + 1), removed = new Set(S.removed), list = [];
+  const tm = WM()?.trees ?? 1, r = rng(S.seed*7 + 1), removed = new Set(S.removed), list = [];
   const bg = new Map(); for (const b of S.builds) { const k = Math.floor(b.x/8) + "," + Math.floor(b.z/8); (bg.get(k) || bg.set(k, []).get(k)).push(b); }   // はやく しらべる ための ます
   const nearB = (x, z) => { const cx = Math.floor(x/8), cz = Math.floor(z/8); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = bg.get((cx+i) + "," + (cz+j)); if (l) for (const b of l) if (Math.hypot(b.x-x, b.z-z) < 7) return true; } return false; };
   for (let i=0; i<16000; i++) {
@@ -921,6 +941,8 @@ function genObjects() {
     else if (b === "mountain") kind = p < .06 ? "pine" : p < .17 ? "rock" : p < (h > 12 ? .25 : .2) ? "ore" : null;
     else if (b === "snow")     kind = p < .12 ? "pine" : p < .16 ? "rock" : p < .175 ? "ore" : null;
     else if (b === "beach")    kind = p < .015 ? "rock" : null;
+    if (tm !== 1 && b !== "beach") { const q = (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296, t = b === "forest" || b === "plains" ? "tree" : "pine";   // 🌍 きの かず（ばんごうは かわらない）
+      if (kind === t && q >= tm) kind = null; else if (!kind && q < (tm - 1)*(b === "forest" ? .3 : .09)) kind = t; }
     if (!kind || removed.has(i)) continue;
     list.push({ id:i, kind, x, z, s, rot, snowy: b === "snow", hp: OBJ_INFO[kind].hp,
       r: { tree:.45, pine:.4, rock:.95, ore:.85, bush:.5, mush:.3 }[kind] * s });
@@ -966,6 +988,9 @@ function tuftGeo() {
 }
 function placeTuft(t) { const y = groundAt(t.x, t.z), sc = t.hide ? 0 : t.s; setTM(t.i, t.x, y - .02, t.z, sc, t.rot); }
 function setTM(i, x, y, z, sc, ry) { dummy.position.set(x,y,z); dummy.rotation.set(0,ry,0); dummy.scale.set(sc,sc,sc); dummy.updateMatrix(); tuftIM.setMatrixAt(i, dummy.matrix); tuftIM.instanceMatrix.needsUpdate = true; }
+function tuftColors() { if (!tuftIM) return; const th = wTheme(), c = new THREE.Color(), rb = WM()?.th === "rainbow";
+  for (const t of tufts) { const q = (t.i*.618) % 1; if (rb) c.setHSL(((t.x + t.z)*.006 % 1 + 1) % 1, .6, .5); else if (th) c.setHSL(th.tuft[0] + q*.04, th.tuft[1], th.tuft[2] + q*.08); else t.forest ? c.setHSL(.29, .5, .28 + q*.06) : c.setHSL(.25 + q*.05, .55, .36 + q*.08); tuftIM.setColorAt(t.i, c); }
+  if (tuftIM.instanceColor) tuftIM.instanceColor.needsUpdate = true; }
 function genGrass(r) {
   const list = [];
   for (let i=0; i<36000; i++) {
@@ -977,7 +1002,7 @@ function genGrass(r) {
   }
   tuftIM = new THREE.InstancedMesh(tuftGeo(), new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9, side:THREE.DoubleSide }), Math.max(1, list.length));
   tuftIM.receiveShadow = true; scene.add(tuftIM);
-  const c = new THREE.Color();
+  const c = new THREE.Color(); if (wTheme()) setTimeout(tuftColors, 0);
   list.forEach((t, i) => { t.i = i; tufts.push(t); const k = cellKey(Math.floor(t.x/10), Math.floor(t.z/10)); (tuftGrid.get(k) || tuftGrid.set(k,[]).get(k)).push(t);
     tuftIM.setColorAt(i, t.forest ? c.setHSL(.29, .5, .28 + Math.random()*.06) : c.setHSL(.25 + Math.random()*.05, .55, .36 + Math.random()*.08)); placeTuft(t); });
   if (tuftIM.instanceColor) tuftIM.instanceColor.needsUpdate = true;
@@ -2347,12 +2372,13 @@ const mapCv = $("#minimap"), mctx = mapCv.getContext("2d"); let mapT = 0;
 function drawMap() {
   if (--mapT > 0) return; mapT = 5;
   const W = 300, C = W/2, sc = 1.1, N = 30, cell = W/N;
-  const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z;
+  const px = inside ? outsideSpot.x : P.x, pz = inside ? outsideSpot.z : P.z, mth = WM() && (wTheme() || WM().sea), msea = "#" + seaCol(true).toString(16).padStart(6, "0");
   const [fx, fz] = camForward(), rx = -fz, rz = fx;
   const toScr = (x, z) => { const dx = x-px, dz = z-pz; return [C + (dx*rx + dz*rz)*sc, C - (dx*fx + dz*fz)*sc]; };
   mctx.clearRect(0,0,W,W); mctx.save(); mctx.beginPath(); mctx.arc(C,C,C-2,0,6.283); mctx.clip();
   for (let iy=0; iy<N; iy++) for (let ix=0; ix<N; ix++) {
     const u = ((ix+.5)*cell - C)/sc, v = (C - (iy+.5)*cell)/sc, x = px + rx*u + fx*v, z = pz + rz*u + fz*v, h = groundAt(x,z);
+    if (mth) { const q = h < .9 ? COL.sand : WM().th === "rainbow" ? hslRgb((x + z)*.006, .62, .62) : (x > 125 || h > 30) ? COL.snow : h > 15 ? COL.rock : x < -45 ? COL.forest : COL.grass; mctx.fillStyle = h < -.3 ? msea : `rgb(${q.map(k => k*255 | 0)})`; } else
     mctx.fillStyle = h < -.3 ? "#2f6fb0" : h < .9 ? "#d8c98e" : (x > 125 || h > 30) ? "#eef3f7" : h > 15 ? "#8a8a8a" : x < -45 ? "#2f6a2a" : "#5aa043";
     mctx.fillRect(ix*cell, iy*cell, cell+1, cell+1);
   }
@@ -2594,6 +2620,7 @@ function hitObj(o, power, byFriend) {
   mpSend({ t:"rm", id:o.id });
   const pre = byFriend ? `🤝 ${esc(S.friendName)}：` : "";
   const bonus = k => Math.floor((meta.wlv||0) / 2) + (byFriend ? 0 : (S.job === k ? (k === "koufu" && o.kind === "ore" ? 1 : 2) : 0));
+  if (MODS.loot(o.kind === "pine" ? "tree" : o.kind, o.x, o.z, pre)) return true;   // ⛏️ ほるMOD
   if (o.kind === "tree" || o.kind === "pine") gain("wood", 3 + bonus("kikori") + scarce("wood"), pre);
   if (o.kind === "tree" && Math.random() < .3) gain("apple", 1 + (Math.random() < .3 ? 1 : 0), pre);
   if (o.kind === "mush") gain("mush", 1 + (Math.random() < .4 ? 1 : 0), pre);
@@ -2617,10 +2644,12 @@ function digAt(x, z, r) {
   S.inv.soil = (S.inv.soil||0) + 1; cnt("dig");
   // ふかく ほるほど いい ものが でる
   const luck = S.tools.ipick ? 1.6 : S.tools.pick ? 1.3 : 1, found = [];
+  if (!MODS.loot(nd >= 10 ? "g4" : nd >= 6 ? "g3" : nd >= 3 ? "g2" : "g1", x, z)) {   // ⛏️ ほるMOD：じぶんで きめた ものが でる
   if (nd >= 1.5 && Math.random() < .35) found.push(["stone", 1]);
   if (nd >= 3   && Math.random() < .12 * luck) found.push(["iron", 1]);
   if (nd >= 6   && Math.random() < .05 * luck) found.push(["goldbar", 1]);
   if (nd >= 10) for (const k of ["diamond","emerald","ruby"]) if (Math.random() < .02 * luck) found.push([k, 1]);
+  }
   const NAME = { stone:"石", iron:"てつこうせき", goldbar:"きん", diamond:"ダイヤモンド", emerald:"エメラルド", ruby:"ルビー" };
   for (const [k,n] of found) { gain(k, n, k === "stone" ? "" : `⛏️ ${NAME[k]}を はっけん！ `);
     if (k !== "stone") bits(x, groundAt(x,z)+.6, z, { iron:0xb87545, goldbar:0xffd34d, diamond:0x7fe8ff, emerald:0x2ecc71, ruby:0xe0245e }[k], 14); }
@@ -2770,9 +2799,10 @@ function openBuild() {
 }
 function openPause() {
   openMenu(`<h2>≡ メニュー</h2><p>${esc(S.name)}（${S.age}さい・${JOBS[S.job].name}）・🤝 ${esc(S.friendName)}<br>${HOMES[S.home].icon} ${HOMES[S.home].name} うまれ ・ ${dateText()}（${S.day}にちめ）・ 🕐 ${clockText()} ・ 敵：${S.enemies ? "あり" : "なし"}<br>🍙 おなか：あと ${Math.max(0, STARVE_DAYS - S.hunger).toFixed(1)}日 ・ 🐾 なかま ${S.pets.length}ひき</p>
-    <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="back">つづける</button><button data-a="home">🏠 うまれた場所に もどる</button><button data-a="title">💾 セーブして タイトルへ</button><button data-a="surv">⚔️ サバイバーで コインを かせぐ</button></p>`, "pause");
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="back">つづける</button><button data-a="home">🏠 うまれた場所に もどる</button>${S.guest ? "" : `<button data-a="world">🌍 せかいの せってい</button>`}<button data-a="title">💾 セーブして タイトルへ</button><button data-a="surv">⚔️ サバイバーで コインを かせぐ</button></p>`, "pause");
   screen.querySelector('[data-a="surv"]').onclick = () => { save(); location.href = "survivor.html"; };
   screen.querySelector('[data-a="back"]').onclick = closeMenu;
+  if (!S.guest) screen.querySelector('[data-a="world"]').onclick = () => MODS.open("world");
   screen.querySelector('[data-a="home"]').onclick = () => { closeMenu(); respawn(); toast("うまれた場所に もどった"); };
   screen.querySelector('[data-a="title"]').onclick = () => { save(); location.reload(); };
 }
@@ -4829,15 +4859,16 @@ function seasonTex(ch) { const c = document.createElement("canvas"); c.width = c
   else { x.font = "50px serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(ch, 32, 36); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function applySeasonColors() {
-  if (!IM.crown) return; const se = seasonNow(), c = new THREE.Color();
+  if (!IM.crown) return; const se = seasonNow(), c = new THREE.Color(), th = wTheme();
   for (const o of objs) {
     if (o.kind === "tree" && o.parts.length === 4) { const v = ((o.rot % 1) + 1) % 1; let h = .27 + (o.s - 1)*.1, s2 = .55, l = .3 + v*.08;
       if (se === "haru") { if (v < .45) { h = .94; s2 = .75; l = .82; } else { h = .25; l += .1; } }
       else if (se === "natsu") { h = .3; s2 = .65; l = .26 + v*.06; }
       else if (se === "aki") { h = [.0, .04, .08, .12][Math.floor(v*4)]; s2 = .78; l = .45; }
       else { h = .58; s2 = .12; l = .9; }
+      if (th) { h = th.multi ? v : th.tree[0]; s2 = th.tree[1]; l = th.tree[2] + v*.08; }
       IM.crown.setColorAt(o.parts[1][1], c.setHSL(h, s2, l)); IM.crown2.setColorAt(o.parts[2][1], c.setHSL(h + .02, s2, Math.min(.95, l + .05))); IM.crown2.setColorAt(o.parts[3][1], c.setHSL(h - .01, s2, l - .03)); }
-    if (o.kind === "pine" && o.parts[1]) IM.cone.setColorAt(o.parts[1][1], (o.snowy || se === "fuyu") ? c.setRGB(.86, .92, .95) : c.setHSL(.36, .5, .24));
+    if (o.kind === "pine" && o.parts[1]) IM.cone.setColorAt(o.parts[1][1], th ? c.setHSL(th.multi ? (o.rot*7.3) % 1 : th.tree[0], th.tree[1], th.tree[2]*.9) : (o.snowy || se === "fuyu") ? c.setRGB(.86, .92, .95) : c.setHSL(.36, .5, .24));
   }
   for (const k of ["crown", "crown2", "cone"]) if (IM[k]?.instanceColor) IM[k].instanceColor.needsUpdate = true;
 }
@@ -5017,7 +5048,7 @@ function playDay() {   // 3ぷん あそぶごとに：おかあさんの ごは
 }
 function update(dt) {
   // 時間・年齢・おなか
-  S.dayTime = realTime();
+  S.dayTime = worldTime();
   const md = midnight(); if (md > (S.rday||md)) newDay(Math.max(1, Math.round((md - S.rday) / 86400000)));
   S.pt = (S.pt||0) + dt/DAY_LEN; if (Math.floor(S.pt) > (S.ptd||0)) { S.ptd = Math.floor(S.pt); playDay(); }
   santaTick(dt); updateIll(dt); teethTick(dt); if (menuOpen || trainRide) return;
@@ -5095,8 +5126,8 @@ function update(dt) {
   // 敵（てきは ふえた。むらの ひとも おそう）
   if (S.enemies) {
     spawnT -= dt;
-    const maxE = night ? 12 : (biome(P.x,P.z,gh) === "mountain" ? 5 : 3);
-    if (spawnT <= 0) { spawnT = night ? 2 : 6; if (enemies.length < maxE) spawnEnemy(night); }
+    const enM = Math.max(1, S.wmod?.en ?? 1), maxE = (night ? 12 : (biome(P.x,P.z,gh) === "mountain" ? 5 : 3)) * enM;
+    if (spawnT <= 0) { spawnT = (night ? 2 : 6) / enM; if (enemies.length < maxE) spawnEnemy(night); }
   }
   for (const e of [...enemies]) {
     const K = e.K || EKINDS.kage;
@@ -5385,7 +5416,8 @@ function startGame() {
     meta.gifts = []; saveMeta();
     setTimeout(() => toast(`🎁 ガチャの おくりもの ${n}こ を うけとった！ ${icons}`), 900);
   }
-  initNoise(S.seed);
+  if (S.wmod) S.wmod = cleanWorld(S.wmod);
+  initNoise(S.seed); setCOL();
   buildTerrain();
   bulkPlace = true; for (const b of S.builds) placeBuild(b); bulkPlace = false; rebuildColliders();
   if (!S.roadV) makeRoads();
@@ -5476,10 +5508,11 @@ function addKidsVillage() {
     if (b) { n++; S.villagers.push({ name:KIDVIL_NAMES[i % KIDVIL_NAMES.length], kid:true, kidvil:true, hx:b.x, hz:b.z, gift:0 }); } });
   S.kidVilV = 1; S.kidVil = { x:c.x, z:c.z }; return n;
 }
-function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true, age = 5, sex = "boy", wname = "", start = true) {
-  const seed = (Math.random()*1e9) | 0;
+function createWorld(slot, name, friendName, job, home, enemiesOn, friendOn = true, age = 5, sex = "boy", wname = "", start = true, wm = null) {
+  const seed = wm ? wm.seed : (Math.random()*1e9) | 0;
   S = { v:2, slot, wname: wname || `${name}の せかい`, name, sex, friendName, friendOn, friendAuto:true, job, home, enemies:enemiesOn, seed, day:1, dayTime:realTime(), rday:midnight(), pt:0, ptd:0, age:clamp(Number.isFinite(+age) ? age|0 : 5, 0, 99), hp:0, hunger:0, hw:0, pets:[],
         inv:{ ...DEF_INV, berry:3, gohan:1 }, tools:{}, removed:[], digs:{}, builds:[], st:{}, mDone:{}, villagers:[], sleep:0, sw:0, tickets:0, mClaims:0, drops:[] };
+  if (wm) { S.wmod = cleanWorld(wm); if (!wm.en) S.enemies = false; if (SEASONS[wm.season]) S.seasonPick = wm.season; }
   if (job === "kikori") S.tools.axe = true;
   if (job === "koufu") S.tools.pick = true;
   if (job === "kenshi") S.tools.sword = true;
@@ -5802,8 +5835,10 @@ function showMade(slot) {   // ✨ せかいが できた（はじめるのは �
     setTimeout(() => toast(isTouch ? "左がわを ドラッグで いどう・右がわを ドラッグで まわりを 見る" : "WASD で いどう・そうさは すうじキー 1〜9"), 1500);
     setTimeout(() => toast("👩 おかあさんが ごはんを つくってくれる。10日 たべないと たおれちゃうよ！"), 4000); };
 }
-function showCreate(slot) {
-  const st = { job:"kikori", home:"mori", enemies:true, friend:true, age:5, sex:profile?.sex === "girl" ? "girl" : "boy", err:"" };
+function showCreate(slot, wm0 = null) {
+  const mods = [["", "🌍", "ふつうの せかい", "いつもの ルミテリア"], ...MODS.D.worlds.map(w => ["m" + w.id, "🧩", w.n, "じぶんの せかいMOD", w]), ...WPRESETS.map((q, i) => ["p" + i, q[0], q[1], q[2], q[3]])];
+  if (wm0 && !MODS.D.worlds.includes(wm0)) wm0 = null;
+  const st = { wm:wm0 ? "m" + wm0.id : "", job:"kikori", home:"mori", enemies:true, friend:true, age:5, sex:profile?.sex === "girl" ? "girl" : "boy", err:"" };
   const card = (group, k, o) => `<button class="opt${st[group] === k ? " sel" : ""}" data-g="${group}" data-k="${k}"><span class="ic">${o.icon}</span><b>${o.name}</b><small>${o.desc}</small></button>`;
   const render = () => {
     const wname = screen.querySelector("#wnm")?.value ?? "", name = screen.querySelector("#nm")?.value ?? "ぼうけんしゃ", fname = screen.querySelector("#fnm")?.value ?? "ともだち";
@@ -5812,6 +5847,8 @@ function showCreate(slot) {
     screen.innerHTML = sparkles() + `<div class="card"><h2>✨ あたらしい せかい</h2>
       <h3>🌍 せかいの なまえ <small style="color:#c0392b">（かならず つけてね）</small></h3><input id="wnm" type="text" maxlength="16" placeholder="れい：にじいろ ワールド" value="${esc(wname)}">
       ${st.err ? `<p class="perr">❗ ${esc(st.err)}</p>` : ""}
+      <h3>🧩 せかいMOD（どんな せかいに する？）</h3><div class="opts">${mods.map(([k, ic, n, d]) => `<button class="opt${st.wm === k ? " sel" : ""}" data-wm="${k}"><span class="ic">${ic}</span><b>${esc(n)}</b><small>${d}</small></button>`).join("")}</div>
+      <p class="note">🧩 MODメーカーの「🌍 せかい」で じぶんの せかいMODも つくれるよ</p>
       <h3>👤 なまえ</h3><input id="nm" type="text" maxlength="10" value="${esc(name)}">
       <h3>🚻 おとこのこ・おんなのこ</h3><div class="opts">
         <button class="opt${st.sex === "boy" ? " sel" : ""}" data-sx="boy"><span class="ic">👦</span><b>おとこのこ</b></button>
@@ -5832,6 +5869,7 @@ function showCreate(slot) {
       + `<button class="backfix" id="backfix">← もどる</button>`;
     screen.querySelector("#backfix").onclick = showSlots;
     screen.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { st[b.dataset.g] = b.dataset.k; render(); });
+    screen.querySelectorAll("[data-wm]").forEach(b => b.onclick = () => { st.wm = b.dataset.wm; const w = mods.find(q => q[0] === st.wm)[4]; if (w) st.enemies = (w.en ?? 1) > 0; render(); });
     screen.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => { st.sex = b.dataset.sx; render(); });
     screen.querySelectorAll("[data-fo]").forEach(b => b.onclick = () => { st.friend = b.dataset.fo === "1"; render(); });
     screen.querySelectorAll("[data-en]").forEach(b => b.onclick = () => { st.enemies = b.dataset.en === "1"; render(); });
@@ -5842,7 +5880,8 @@ function showCreate(slot) {
       const n = screen.querySelector("#nm").value.trim() || "ぼうけんしゃ", fn = screen.querySelector("#fnm").value.trim() || "ともだち";
       { const v = parseInt(screen.querySelector("#ag").value); st.age = clamp(Number.isFinite(v) ? v : 5, 0, 99); }
       screen.innerHTML = `<div class="card"><h2>せかいを つくっています…</h2></div>`;
-      setTimeout(() => { createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend, st.age, st.sex, wn, false); showMade(slot); }, 50); };
+      const wsel = mods.find(q => q[0] === st.wm)[4], wcfg = wsel ? cleanWorld({ ...wsel, seed:wsel.seed ?? (Math.random()*1e9 | 0) }) : null; if (wcfg && st.enemies && !wcfg.en) wcfg.en = 1;
+      setTimeout(() => { createWorld(slot, n, fn, st.job, st.home, st.enemies, st.friend, st.age, st.sex, wn, false, wcfg); showMade(slot); }, 50); };
   };
   render();
 }
@@ -7714,7 +7753,14 @@ function updateMoon(dt) {
     : `🌙 🌑いし のこり ${left}こ・🐰・👽${S.moonFlag ? "" : "・🚩"}・🚀かえる`;
   renderInfo();
 }
-const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); } });   // 🧩 MODメーカー（lumi-mod.js）
+function worldPreview(cv, w) {   // 🌍 うえから みた ちず（タイトルの とき だけ）
+  const g = cv.getContext("2d"), W = cv.width, n = 96, q = W/n, st = 600/n, was = WPRE; WPRE = w; initNoise(w.seed); setCOL();
+  try { const sea = "#" + seaCol(true).toString(16).padStart(6, "0"); let row = [];
+    for (let j=0;j<n;j++) for (let i=0;i<n;i++) { const x = -300 + (i+.5)*st, z = -300 + (j+.5)*st, h = baseH(x, z), up = row[i] ?? h, k = clamp(1 + (h - up)*.05, .7, 1.25); row[i] = h;
+      g.fillStyle = h < .2 ? sea : `rgb(${terrainColor(x, z, h, false).map(c => clamp(c*k*255, 0, 255) | 0)})`; g.fillRect(i*q, j*q, q + 1, q + 1); } }
+  finally { WPRE = was; setCOL(); }
+}
+const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); }, create:w => { closeMenu(); showCreate(nextSlot(), w); }, look:applyWorldLook, preview:worldPreview, ITEMS, gain, addCoins, yen, popAnimal:(x, z) => { if (animals.length >= 45) return null; const k = pickOne(Object.keys(ANIMALS).filter(k => k !== "dragon")); spawnAnimal(k, x, z, false); return ANIMALS[k]; } });   // 🧩 MODメーカー（lumi-mod.js）
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
 window.__dbg.ex = { MODS, animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
