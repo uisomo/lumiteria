@@ -248,6 +248,7 @@
   .tbtn.help { --a:#3ddc97; --b:#0e8a5a; --g:rgba(60,220,150,.8); grid-column:1 / -1; font-size:clamp(16px,2.6vw,22px); padding:12px 8px; }
   .helpsec { background:#2a2440; border-radius:12px; padding:10px 14px; margin:8px 0; line-height:1.9; font-size:14px; } .helpsec b { color:var(--accent); }
   .tbtn.chat { --a:#5ee0ff; --b:#1d8fd1; --g:rgba(60,190,255,.85); grid-column:1 / -1; font-size:clamp(18px,3vw,26px); padding:14px 8px; }
+  .tbtn.mod { --a:#7af0b0; --b:#7a3df0; --g:rgba(150,120,255,.8); }
   .tbtn.surv { --a:#ffb03a; --b:#e0531a; --g:rgba(255,140,40,.85); grid-column:1 / -1; }
 </style>
 </head>
@@ -273,6 +274,7 @@
     <button id="bMission">📋 ミッション<kbd>M</kbd></button>
     <button id="bChest">🧰 たからばこ<kbd>T</kbd></button>
     <button id="bTmap">🗺️ たからの ちず</button>
+    <button id="bMod">🧩 MOD<kbd>B</kbd></button>
     <button id="bDress">👕 きがえ<kbd>C</kbd></button>
     <button id="bView">👀 してん<kbd>V</kbd></button>
     <button id="bHelp">❓ そうさ<kbd>H</kbd></button>
@@ -290,7 +292,7 @@
     <b>1</b> アクション（きる・ほる・こうげき・はなす）　<b>2</b> ほる　<b>3</b> たべる<br>
     <b>4</b> もちもの　<b>5</b> クラフト　<b>6</b> たてる　<b>7</b> てなずける<br>
     <b>8</b> まわす　<b>9</b> ともだち じどう⇔てうごき　Esc：メニュー<br>
-    <b>E</b> いえの なかに はいる・でる　<b>0</b> おみせ　<b>M</b> ミッション　<b>T</b> たからばこ<br>
+    <b>E</b> いえの なかに はいる・でる　<b>0</b> おみせ　<b>M</b> ミッション　<b>T</b> たからばこ　<b>B</b> 🧩 MOD<br>
     <b>ともだち（てうごき）</b> やじるしキー：いどう　Enter：アクション　右Shift：ジャンプ
   </div>
 </div>
@@ -310,6 +312,7 @@
 <script type="module">function yen(v){const n=Number(String(v).replace(/,/g,""));if(!isFinite(n))return v;const s=n<0?"-":"",a=Math.abs(n);if(a<1e4)return s+(Math.round(a*10)/10).toLocaleString();if(a>=1e72)return s+yen(a/1e68)+"無量大数";const U=["","万","億","兆","京","垓","秭","穣","溝","澗","正","載","極","恒河沙","阿僧祇","那由他","不可思議","無量大数"];let i=0,x=a;while(x>=1e4&&i<U.length-1){x/=1e4;i++}x=x<10?Math.floor(x*100+1e-6)/100:x<100?Math.floor(x*10+1e-6)/10:Math.floor(x+1e-9);return s+x.toLocaleString()+U[i];}
 
 import * as THREE from "three";
+import { initMods } from "./lumi-mod.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -1440,7 +1443,7 @@ function stepBody(B, mx, mz, speed, dt, sc, holdJump) {
   let top; [nx, nz, top] = pushOut(nx, nz, .35*sc, B.y, 1.8*sc, true);
   const rr = Math.hypot(nx, nz), RL = WORLD_R - 6; if (rr > RL) { nx *= RL/rr; nz *= RL/rr; }
   B.x = nx; B.z = nz;
-  B.vy -= (B.swim ? 8 : 24) * dt; B.y += B.vy*dt;
+  B.vy -= (B.swim ? 8 : B === P ? 24*MODS.grav() : 24) * dt; B.y += B.vy*dt;
   const gh = groundAt(B.x, B.z), floor = Math.max(gh, top, gh < -.9 && wet ? -1.0 : -Infinity);
   if (B.y <= floor) { B.y = floor; B.vy = 0; B.onGround = true; } else B.onGround = B.y - floor < .05;
   if (holdJump && B.swim) B.vy = Math.max(B.vy, 2);
@@ -2421,6 +2424,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyH") { if (!e.repeat) openHelp(); return; }
   if (e.code === "KeyV") { if (!e.repeat) toggleView(); return; }
   if (e.code === "KeyT") { if (!e.repeat) openChests(); return; }
+  if (e.code === "KeyB") { if (!e.repeat) MODS.open(); return; }
   if (e.code === "KeyP") { if (!e.repeat) openPhone(); return; }
   if (e.code === "KeyE") { if (!e.repeat) toggleDoor(); return; }
   if (e.code === "KeyR") { if (!e.repeat) toggleRun(); return; }
@@ -2477,6 +2481,7 @@ $("#info").addEventListener("click", () => { const m = $("#info").classList.togg
   $("#info").querySelector(".tgl").textContent = m ? "▼" : "▲"; try { localStorage.setItem("lumi-info-mini", m ? "1" : "0"); } catch {} });
 $("#bBag").onclick = () => !menuOpen && openBag();
 $("#bTmap").onclick = () => !menuOpen && openTreasure();
+$("#bMod").onclick = () => !menuOpen && MODS.open();
 $("#bCraft").onclick = () => !menuOpen && openCraft();
 $("#bBuild").onclick = () => !menuOpen && openBuild();
 $("#bFriend").onclick = () => !menuOpen && toggleFriend();
@@ -2534,7 +2539,7 @@ function jump() {
   // 🎅 サンタは そらでも なんども ジャンプできる（そらを とべる）
   if (driving) return honk();
   const fly = S.job === "santa" && !P.onGround && !P.swim && P.y < (inside === HEAVEN || inside === MOON ? 0 : groundAt(P.x, P.z)) + 40;
-  if (P.onGround || P.swim || fly) { P.vy = P.swim ? 5 : fly ? 7.5 : 8.5; P.onGround = false; } }
+  if (P.onGround || P.swim || fly) { P.vy = P.swim ? 5 : fly ? 7.5 : 8.5*(inside ? 1 : MODS.jump()); P.onGround = false; } }
 function act() {
   if (!running || menuOpen || P.actCd > 0) return;
   if (driving) { P.actCd = .35; return driveAct(); }
@@ -5016,6 +5021,7 @@ function update(dt) {
   const md = midnight(); if (md > (S.rday||md)) newDay(Math.max(1, Math.round((md - S.rday) / 86400000)));
   S.pt = (S.pt||0) + dt/DAY_LEN; if (Math.floor(S.pt) > (S.ptd||0)) { S.ptd = Math.floor(S.pt); playDay(); }
   santaTick(dt); updateIll(dt); teethTick(dt); if (menuOpen || trainRide) return;
+  if (inside) MODS.offRide(true);   // 🧩 のっている MODは そとで まっている
   if (inside === HEAVEN) return updateHeaven(dt);
   if (inside === MOON) return updateMoon(dt);
   if (!inside) cullFar(dt);
@@ -5029,7 +5035,7 @@ function update(dt) {
   if (S.sleep >= SLEEP_DAYS) return sleepDeath();
   updateDrops(dt); drawMap(); updateNeeds(dt);
   if (inside) return updateInside(dt);
-  const sc = ageScale(), manualF = S.friendOn && !S.friendAuto;
+  const sc = ageScale()*MODS.size(), manualF = S.friendOn && !S.friendAuto;
 
   if (driving) driveCar(dt); else {
   // いどう（ともだちが てうごきの ときは やじるしキーは ともだち用）
@@ -5040,17 +5046,17 @@ function update(dt) {
   const il = Math.hypot(ix,iz); if (il > 1) { ix /= il; iz /= il; }
   const [fx,fz] = camForward(), rx = -fz, rz = fx;
   const mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
-  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft || (!manualF && keys.ShiftRight) ? 1.6 : 1) * ageSpd();
+  const speed = (4 + sc*2.2) * (1 + meta.up.spd*.08 + (meta.up.chr||0)*.04 + (S.job === "ninja" ? .25 : 0) + (S.kage ? .15 : 0)) * (babyCrawl() ? 1 : runOn || keys.ShiftLeft || (!manualF && keys.ShiftRight) ? 1.6 : 1) * ageSpd() * MODS.spd();
   const moving = stepBody(P, mx, mz, speed, dt, sc, keys.Space);
   if (santaAuto) santaPilot(dt);
   P.actCd = Math.max(0, P.actCd - dt);
   animHuman(hero, P, moving, sc, dt);
-  updateFriend(dt, sc, fx, fz, rx, rz);
+  updateFriend(dt, ageScale(), fx, fz, rx, rz);
 
   // カメラ（2人の ときは まんなかを うつす）
   const tgt = new THREE.Vector3(P.x, P.y + 1.4*sc, P.z); let extra = 0;
   if (manualF) { const d = Math.hypot(F.x-P.x, F.z-P.z); tgt.set((P.x+F.x)/2, (P.y+F.y)/2 + 1.4*sc, (P.z+F.z)/2); extra = Math.min(d*.6, 14); }
-  let cd = camDist + extra;
+  let cd = camDist*Math.max(1, .4 + MODS.size()*.6) + (MODS.ride ? MODS.ride.m.size*1.6 : 0) + extra;
   const fp = firstPerson && !manualF;
   hero.visible = !fp;
   if (fp) { // 男の子の 目の たかさから、むいている ほうを みる
@@ -5617,6 +5623,7 @@ function showLoginBonus() {
   };
 }
 function showTitle() {
+  MODS.offRide(true);
   if (mp) mpClose(); if (S?.guest) S = null;   // 👫 タイトルに もどったら へやから ぬける
   if (!profile) return showProfile(true, showTitle);
   if (meta.lbLast !== dayKey()) return showLoginBonus();
@@ -5633,6 +5640,7 @@ function showTitle() {
       <button class="tbtn help" id="tHelp">❓ そうさの ヘルプ</button>
       <button class="tbtn hosi" id="tHosi">⭐ ほしかけサバイバー<small>いつでも あそべるよ</small></button>
       <button class="tbtn author" id="tAuthor">✉️ さくしゃと チャット<small>「こうしてほしいな」を おくろう</small></button>
+      <button class="tbtn mod" id="tMod">🧩 MODメーカー<small>すきな ものを つくろう</small></button>
       <button class="tbtn set" id="tSet">⚙️ せってい<small>おんりょう・もんだい など</small></button>
       <button class="tbtn set" id="tPar" style="grid-column:1/-1">👪 おやの せってい<small>おうちの ひとと やってね</small></button>
       <button class="tbtn help" id="tIdea">💡 いけんばこ<small>「こうしてほしい」を おしえてね</small></button>
@@ -5640,6 +5648,7 @@ function showTitle() {
   $("#tIdea").onclick = () => openIdeaBox(showTitle, true);
   $("#tProf").onclick = () => showProfile(false, showTitle);
   $("#tHelp").onclick = showHelpTitle;
+  $("#tMod").onclick = () => MODS.open("make");
   $("#tHosi").onclick = () => { location.href = "rpg.html"; };
   $("#tAuthor").onclick = openAuthor; $("#tSet").onclick = () => LumiSet.open(); $("#tPar").onclick = () => LumiParent.open();
   $("#tSurv").onclick = () => { location.href = "survivor.html"; };
@@ -6622,7 +6631,7 @@ function worldExtrasStart() {
   DF = null; calcTownZones(); buildFences(); showDragon(); buildLair(); buildRails(); buildSea(); spawnTnhi();
 }
 function worldExtrasTick(dt, light) {
-  townNight(dt, light); dragonTick(dt); treasureTick(dt); lairTick(dt); hvGateTick(); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
+  townNight(dt, light); dragonTick(dt); treasureTick(dt); lairTick(dt); MODS.tick(dt); hvGateTick(); funTick(dt); trainsTick(dt); seaTick(dt); tnhiTick(dt); riserTick(dt);
   if (S.lair) { const L = S.lair, M = LAIR_HW - 1.6;   // 👾 アジトの てきは アジトの なかだけ
     for (const e of enemies) if (e.lair) { e.x = clamp(e.x, L.x - M, L.x + M); e.z = clamp(e.z, L.z - M, L.z + M); }
     if (!inside && inLairBox(P.x, P.z)) { hemi.intensity *= .4; sun.intensity *= .3; scene.fog.color.lerp(new THREE.Color(0x1a0f2a), .5); } }
@@ -7705,8 +7714,9 @@ function updateMoon(dt) {
     : `🌙 🌑いし のこり ${left}こ・🐰・👽${S.moonFlag ? "" : "・🚩"}・🚀かえる`;
   renderInfo();
 }
+const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); } });   // 🧩 MODメーカー（lumi-mod.js）
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
-window.__dbg.ex = { animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
+window.__dbg.ex = { MODS, animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
 </script>
 </body>
