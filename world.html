@@ -4238,7 +4238,7 @@ function openPhone() {
         <p>${Object.entries(MEDS).map(([k, M]) => `${M.ic} ${M.name} ${S.inv[k]||0}こ`).join("　")}</p>${back}`, "phone");
       screen.querySelector("[data-back]").onclick = openPhone; },
     idea:() => openIdeaBox(openPhone, false),
-    news:() => { openMenu(`<h2>📬 おしらせ</h2>${toastLog.length ? toastLog.map(l => `<div class="row"><div class="grow">${l.t}<small>${l.at}</small></div></div>`).join("") : `<p class="note">まだ おしらせは ないよ</p>`}${back}`, "phone");
+    news:() => { openMenu(`<h2>📬 おしらせ</h2><details style="border:2px solid #b98bff;border-radius:14px;padding:8px 12px;margin-bottom:10px;background:rgba(122,63,224,.18)"><summary style="cursor:pointer;font-weight:bold">📌 ✨ あたらしい MOD「AIに たのむ」の せつめい</summary>${AI_NEWS}</details>${toastLog.length ? toastLog.map(l => `<div class="row"><div class="grow">${l.t}<small>${l.at}</small></div></div>`).join("") : `<p class="note">まだ おしらせは ないよ</p>`}${back}`, "phone");
       screen.querySelector("[data-back]").onclick = openPhone; },
     sos:() => { closeMenu(); emergencyEscape(); },
     dad:() => { closeMenu(); toast(`📞 👨 おとうさん「${S.ill ? "だいじょうぶか？ 🏨びょういんに いくんだぞ" : (S.teeth||0) >= 60 ? "はみがき してるか？ 🦷はいしゃにも いこうな" : pickOne(DAD_LINES)}」`); },
@@ -5693,7 +5693,27 @@ function showTitle() {
   $("#tChat").onclick = () => openChat();
   $("#tGacha").onclick = () => showGacha(null);
   $("#tUp").onclick = showUpgrade;
-  planNotice();
+  planNotice(); aiNotice();
+}
+// ✨ AI MOD の おしらせ（この たんまつで 1かいだけ でる。📱「おしらせ」の いちばん うえで いつでも よめる）
+const AI_NEWS = `<ul style="text-align:left;padding-left:1.2em;margin:8px 0;line-height:1.6;font-size:14px">
+<li>🧩 MODメーカーを ひらくと、いちばん うえに 「✨ AIに たのむ」の もじを いれる ところが あるよ。</li>
+<li>「こうゆうのが ほしいな」と おもう ことを かいて <b>「✨ やる」</b>を おすと、AIが その きのうを つくって くれるよ。<br><small>れい：「おすと にじが でる ボタン」「ついてくる ねこ」「ジャンプが すごく たかくなる」「そらから ほしが ふってくる」</small></li>
+<li>できた きのうは <b>あなたの ゲームだけ</b>に はいるよ。ともだちや ほかの ひとの ルミテリアは かわらないよ。</li>
+<li>うごくのは <b>じぶんの せかい</b>で「🧩 MODあり」の とき。MODメーカーで「⏸️ やすみ」に したり 🗑️ けしたり できるよ。いまの MODは そのまま つかえるよ。</li>
+<li>1にち <b>5かい</b>まで たのめるよ。うまく つくれなかった ときは かぞえないよ。</li>
+<li>コインや もちものを ふやす こと、ほかの ひとの ゲームを かえる こと、こわい こと・いやな ことは つくれないよ。</li>
+<li>かいた もじは、つくる ために AI（Anthropic の Claude）に おくられるよ。<b>なまえ・じゅうしょ・がっこうなど じぶんの ことは かかないでね</b>。</li>
+<li>おもった とおりに うごかない ときは、ことばを かえて もういちど たのんでみてね。</li></ul>`;
+function aiNotice() {
+  const K = "lumi-ai-notice";
+  if (document.querySelector(".plandlg")) return;   // ほかの おしらせが でている ときは つぎに する
+  try { if (localStorage.getItem(K)) return; localStorage.setItem(K, "1"); } catch (e) { return; }
+  const d = document.createElement("div"); d.className = "plandlg";
+  d.innerHTML = `<div style="max-width:380px;max-height:86vh;overflow:auto"><h3>✨ あたらしい MOD「AIに たのむ」が できたよ！</h3>${AI_NEWS}<button data-go style="background:linear-gradient(#c9a2ff,#7a3fe0);color:#fff">🧩 MODメーカーを ひらく</button><button data-x>とじる</button></div>`;
+  d.querySelector("[data-go]").onclick = () => { d.remove(); MODS.open(); }; d.querySelector("[data-x]").onclick = () => d.remove();
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
 }
 // 🏙️ しんとしん プランナーの おしらせ（この たんまつで 1かいだけ）
 function planNotice() {
@@ -7769,7 +7789,7 @@ function worldPreview(cv, w) {   // 🌍 うえから みた ちず（タイト�
       g.fillStyle = h < .2 ? sea : `rgb(${terrainColor(x, z, h, false).map(c => clamp(c*k*255, 0, 255) | 0)})`; g.fillRect(i*q, j*q, q + 1, q + 1); } }
   finally { WPRE = was; setCOL(); }
 }
-const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); }, create:w => { closeMenu(); showCreate(nextSlot(), w); }, look:applyWorldLook, preview:worldPreview, ITEMS, gain, addCoins, yen, emojiSprite, popAnimal:(x, z) => { if (animals.length >= 45) return null; const k = pickOne(Object.keys(ANIMALS).filter(k => k !== "dragon")); spawnAnimal(k, x, z, false); return ANIMALS[k]; } });   // 🧩 MODメーカー（lumi-mod.js）
+const MODS = initMods({ THREE, scene, esc, P, keys, screen, openMenu, closeMenu, toast, bits, groundAt, labelSprite, save, maxHP, api:chatCall, sky:skyMat.uniforms, S:() => S, running:() => running, inside:() => inside, driving:() => driving, hero:() => hero, title:() => { closeMenu(); showTitle(); }, create:w => { closeMenu(); showCreate(nextSlot(), w); }, look:applyWorldLook, preview:worldPreview, ITEMS, gain, addCoins, yen, emojiSprite, popAnimal:(x, z) => { if (animals.length >= 45) return null; const k = pickOne(Object.keys(ANIMALS).filter(k => k !== "dragon")); spawnAnimal(k, x, z, false); return ANIMALS[k]; } });   // 🧩 MODメーカー（lumi-mod.js）
 window.__dbg = { get S() { return S; }, get hero() { return hero; }, get P() { return P; }, get vils() { return vils; }, get carObjs() { return carObjs; }, get driving() { return driving; }, get autoDest() { return autoDest; }, HV_FAC, fn:{ planRoute, openPharmacy, openEvoFrame, openPiano, addCar, enterCar, exitCar, hvFacAct, openPE, showSlots, spawnEnemy, watchTV, startFire, houseFireTick, setAutoDest:(x,z) => { autoDest = { x, z, n:"テスト" }; }, openHospital, openDentist, openDad, openMansionChest, emergencyEscape, releasePet, teethTick, openBag, openPost, openPharmacy, openPhone, enterCastle, openIdeaBox, showUpgrade, openShop, goHeaven, leaveHeaven, openSchool, openWorkshop, openHeavenShop, openLift, startClimb, createWorld, enterHouse, spawnAnimal, goSleep, openChests, setBuild, placeCurrent, openMissions, openBag, openShop, act, newDay, drawMap }, drops, evItems, scene, sky, clouds, camera, get water() { return waterMesh; }, get tuft() { return tuftIM; }, P, F, MOM, objs, enemies, animals, get colliders() { return colliders; }, setYaw: v => yaw = v, get inside() { return inside; }, get floorN() { return floorN; } };
 window.__dbg.ex = { MODS, animals, openTreasure, treasureSpot, get TR() { return TR; }, get race() { return race; }, raceStart, raceStop, RACE_G, pondAt, pondY, nearWater, findTarget, buildSpot, openBuild, get hvCar() { return hvCar; }, hvCarOn, hvCarOff, HV_CAR, openHvCars, showTitle, setKey:(k, v) => keys[k] = v, get rail() { return rail; }, get trains() { return trains; }, get trainRide() { return trainRide; }, get seaFolk() { return seaFolk; }, get tnhiM() { return tnhiM; }, get angels() { return angels; }, render:() => renderer.render(inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside ? inScene : scene, camera), startTrainRide, trainRideTick, endTrainRide, seaTick, tnhiTick, kageHit2:kageHit, stationAct, openTNHI, tnhiMission, tnhiRescue, openFukuBox, vilToHeaven, syncHvVils, goHeaven, airDests, townCenters, railAt, buildRails, update, lairDoor, nearLairGate, inLairBox, lairCore, lairGate, openFun, kageHit, addFun, growTown2, get vilsL() { return vils; }, get hemiI() { return hemi.intensity; }, baseH, inTown, addLair, groundAt, createWorld, showMade, startGame, save, openDept, openDress, openChat, airportAct, flyTo, checkDragon, dragonAct, tameDragon, enterHouse, exitHouse, toggleDoor, facilityNear, openFacility, refreshHero, unKage, openCrane, openCapsule, openKuji, update, spawnEnemy, insideAct, useToilet, act, findTarget, santaSpotsFor, get townZones() { return townZones; }, get DF() { return DF; }, get inside() { return inside; }, get hero() { return hero; }, P, enemies, animals };
 showTitle();
