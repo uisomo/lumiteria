@@ -251,6 +251,10 @@ export function initMods(c) {
   function takeAll(m) { if (mine() && c.running()) { takeBack(objs.filter(o => o.m === m)); S().mods = puts().filter(e => e.m !== m.id); c.save(); } geos.get(m.id)?.g.dispose(); geos.delete(m.id); }
   function refresh(m) { const l = objs.filter(o => o.m === m); if (l.includes(ride)) offRide(true); for (const o of l) { scene.remove(o.g); objs.splice(objs.indexOf(o), 1); spawn(o.e); } }
 
-  return { open, tick, put, loot, toCode, fromCode, get D() { return D; }, get objs() { return objs; }, get ride() { return ride; }, offRide,
+  // ✨ AIに たのむ（MODメーカーを ひらかなくても ゲームから すぐ つかえる）
+  function openAi() { const inG = mine() && c.running();
+    c.openMenu(`<h2>✨ AIに たのむ</h2><p class="note">「こういうのが ほしいな」を かいて <b>✨ やる</b> を おすと、AIが あなたの ゲームに きのうを ふやしてくれるよ</p>${AI.html(inG)}<p style="text-align:center;margin-top:14px"><button data-close>とじる</button></p>`, "mod");
+    AI.bind($, () => { const y = $(".card")?.scrollTop; openAi(); const k = $(".card"); if (k) k.scrollTop = y; }); $("[data-close]").onclick = back; }
+  return { open, openAi, tick, put, loot, toCode, fromCode, get D() { return D; }, get objs() { return objs; }, get ride() { return ride; }, offRide,
     spd:() => rules().spd * (fastT > 0 ? 2 : 1) * (ride ? 1.9 : 1) * AI.spd(), jump:() => rules().jump * AI.jump(), grav:() => rules().grav * (ride?.m.move === "fly" ? .3 : 1) * AI.grav(), size:() => rules().size * (bigT > 0 ? 2.2 : 1) * AI.size(), AI };
 }

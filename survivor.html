@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script src="lumi-ban.js"></script>
 <script src="lumi-backup.js"></script>
 <script src="lumi-settings.js"></script>
 <script src="lumi-parent.js"></script>
@@ -260,8 +261,8 @@ function addXP(n) { const fresh = (() => { try { return JSON.parse(localStorage.
   const after = lvOf(lvData.xp); if (after > before) onLumiLevelUp(after); return after; }
 function onLumiLevelUp(lv){
   const d=document.createElement('div');d.className='toast2 lvtoast';
-  const rc=50+lv*10,rk=lv%10===0?3:0;try{saveCoins(rc);if(rk){SV.koban+=rk;saveSV()}}catch(e){}
-  d.innerHTML=`⭐ ルミテリア レベル ${lv.toLocaleString()} に アップ！<div style="font-size:15px;color:#ffe27a;margin-top:4px">🎁 ごほうび 🪙${yen(rc.toLocaleString())}${rk?`　💰小判 ${rk}まい`:''}</div><div class="small" style="font-size:13px;color:#fff">🌈 ぜんぶの あそびで あがる レベルだよ（レベルは むせいげん！）</div>`;
+  const rc=50+lv*10,rk=(lv%10===0?3:0)+60;try{saveCoins(rc);SV.koban+=rk;SV.fc=SV.fc||{};SV.fc.gold=(SV.fc.gold|0)+1;saveSV();const m=JSON.parse(localStorage.getItem(KEY)||'{}');m.chick=(m.chick|0)+1;localStorage.setItem(KEY,JSON.stringify(m))}catch(e){}
+  d.innerHTML=`⭐ ルミテリア レベル ${lv.toLocaleString()} に アップ！<div style="font-size:15px;color:#ffe27a;margin-top:4px">🎁 ごほうび 🪙${yen(rc.toLocaleString())}　💰小判 ${rk}まい</div><div style="font-size:14px;color:#ffe27a">＋🧰 ボスの たからばこ（ホームの たからばこで あけてね）・🍗 ローストチキン（ぼうけんで もらえる）</div><div class="small" style="font-size:13px;color:#fff">🌈 ぜんぶの あそびで あがる レベルだよ（レベルは むせいげん！）</div>`;
   document.body.appendChild(d);setTimeout(()=>d.remove(),3200);
   try{if(G&&st==='play'){for(let i=0;i<3;i++)FX.push({k:'ring',x:G.p.x,y:G.p.y,r:10,max:90+i*45,t:-i*.12,life:.5,c:['#ffe27a','#7de3ff','#ff9ec4'][i],follow:true});part(G.p.x,G.p.y,24,'#ffe27a',260,.8,5,0,true)}}catch(e){}
 }

@@ -5,6 +5,7 @@ const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+const MAX_VIDEO = 1800000, VIDEO_RE = /^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$/;   // 🎬 どうが（みじかい もの だけ）
 const WISH_DAY = 5, WISH_DAY_AUTHOR = 30;   // ✨ AI MOD：1にちに たのめる かいすう
 const MAX_SDP = 16000, RING_MS = 30000, SEEN_MS = 25000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん（30びょう）・「いま ひらいている」と みなす じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -25,7 +26,7 @@ export default {
     if (req.method !== "POST" || url.pathname !== "/chat") return new Response("ルミテリア チャット", { status: 404, headers: h });
     const body = await req.text();
     if (body.length > 4000) {   // おおきいのは 📷 しゃしん だけ
-      let op; try { op = JSON.parse(body.length > MAX_PHOTO + 1000 ? "{}" : body).op; } catch {}
+      let op; try { op = JSON.parse(body.length > MAX_VIDEO + 1000 ? "{}" : body).op; } catch {}
       if (op !== "photo" && !(op === "call" && body.length <= MAX_SDP + 2000)) return new Response('{"ok":false}', { status: 400, headers: h });
     }
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
@@ -125,10 +126,11 @@ export class Chat {
   // Worker の なかから だけ よばれる（そとからは /chat しか とどかない）
   async internal(j) {
     const c = this.c;
-    if (j.op === "auth") { const u = c.users[j.me]; if (!u || !u.key || u.key !== String(j.key || "")) return { ok: false };
+    if (j.op === "auth") { const u = c.users[j.me]; if (!u || !u.key || u.key !== String(j.key || "") || c.banned?.[j.me]) return { ok: false };
       return { ok: true, nick: u.nick || "", icon: u.icon || "🙂", friends: c.friends.filter(p => p.split("|").includes(j.me)).map(p => p.split("|").find(x => x !== j.me) || j.me) }; }
     if (j.op === "wish" || j.op === "wishback") {   // ✨ AI MOD の かいすう（にほんの ひづけで かぞえる）
       const u = c.users[j.me]; if (!NO_RE.test(String(j.me || "")) || !u || !u.key || u.key !== String(j.key || "")) return { ok: false, err: "👤 さきに 💬チャットを いちど ひらいてね（ばんごうの とうろくが いるよ）" };
+      if (c.banned?.[j.me]) return { ok: false, err: "🚫 さくしゃに とめられているので つかえないよ" };
       const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), w = u.wish?.day === day ? u.wish : (u.wish = { day, n: 0 });
       const max = j.me === this.author ? WISH_DAY_AUTHOR : WISH_DAY;
       if (j.op === "wishback") { w.n = Math.max(0, w.n - 1); await this.save(); return { ok: true }; }
@@ -204,7 +206,9 @@ export class Chat {
       c.rooms[rid] = { members: [a, b], group: false, name: "", count: 0, last: null }; return rid;
     };
     const fail = err => [200, { ok: false, err }];
-    const res = { ok: true }, op = j.op;
+    const res = { ok: true }, op = j.op, ban = !!c.banned?.[me];
+    // 🚫 さくしゃに とめられた ひとは、さくしゃとの チャット だけ
+    if (ban && !["hello", "author"].includes(op) && !(op === "send" && c.rooms[j.room]?.author)) return fail("🚫 さくしゃに とめられているので つかえないよ。✉️ さくしゃと チャット で おはなし してね");
     if (op === "call") { if (dirty) await this.save(); return this.call(j, me, friends(me), now); }
     if (op === "request") {
       const to = String(j.to || "").trim().toUpperCase();
@@ -231,6 +235,10 @@ export class Chat {
       const A = this.author; if (!NO_RE.test(A)) return fail("さくしゃとの チャットは いま じゅんびちゅうだよ");
       if (me === A) return fail("✏️ あなたが さくしゃだよ！ みんなからの メッセージは したの いちらんに とどくよ");
       await this.authorRoom(me, now); res.room = "a:" + me;
+    } else if (op === "aban") {   // さくしゃ だけ：🚫 この ひとを とめる（ルミテリアが できなくなる）／やめる
+      const r = c.rooms[j.room]; if (!r || !r.author || me !== this.author) return fail("できないよ");
+      const who = r.members.find(m => m !== this.author); if (!who) return fail("できないよ");
+      c.banned ||= {}; if (c.banned[who]) delete c.banned[who]; else c.banned[who] = now;
     } else if (op === "alink" || op === "amute") {   // さくしゃ だけ：⭐ ボタンを おくる ／ 🚫 とめる
       const r = c.rooms[j.room]; if (!r || !r.author || me !== this.author) return fail("できないよ");
       if (op === "amute") r.mute = !r.mute;
@@ -256,13 +264,14 @@ export class Chat {
     } else if (op === "photo") {   // 📷 しゃしん。へやの ひと だけが みられる。ふるいのは けす
       const r = c.rooms[j.room], data = String(j.data || "");
       if (!r || r.author || !r.members.includes(me)) return fail("おくれなかったよ");
-      if (data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail("この しゃしんは おくれないよ");
+      const vid = data.startsWith("data:video/");
+      if (vid ? data.length > MAX_VIDEO || !VIDEO_RE.test(data) : data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail(vid ? "この どうがは おおきすぎるよ（10びょう くらいまで）" : "この しゃしんは おくれないよ");
       const list = await this.msgs(j.room);
       if (list.filter(m => m.p && m.from === me && now - m.at < 60000).length >= 6) return fail("しゃしんは すこし まってから おくってね");
-      const id = crypto.randomUUID(), m = { from: me, t: "📷 しゃしん", p: id, at: now };
+      const id = crypto.randomUUID(), m = { from: me, t: vid ? "🎬 どうが" : "📷 しゃしん", p: id, at: now };
       await this.st.put("p:" + id, { room: j.room, data });
       list.push(m);
-      for (const x of [...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)]) { await this.st.delete("p:" + x.p); delete x.p; x.t = "📷 しゃしん（ふるいので きえたよ）"; }
+      for (const x of [...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)]) { await this.st.delete("p:" + x.p); delete x.p; x.t = x.t.startsWith("🎬") ? "🎬 どうが（ふるいので きえたよ）" : "📷 しゃしん（ふるいので きえたよ）"; }
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
     } else if (op === "gift") {   // 🎁 コイン・もちものを おくる（ふたりの チャットだけ）。うけとれるのは あいてが 1かい だけ
@@ -293,16 +302,17 @@ export class Chat {
     } else if (op !== "hello") return [400, { ok: false }];
     if (op !== "hello" || dirty) await this.save();
     const nick = n => ({ no: n, nick: c.users[n]?.nick || "まだ チャットを ひらいていない ひと", icon: c.users[n]?.icon || "🙂" });
-    res.friends = friends(me).map(n => ({ ...nick(n), live: this.liveOf(n) }));
+    res.banned = ban;
+    res.friends = ban ? [] : friends(me).map(n => ({ ...nick(n), live: this.liveOf(n) }));
     res.incoming = c.reqs.filter(r => r.to === me && r.st === "wait").map(r => ({ ...r, who: nick(r.from) }));
     res.outgoing = c.reqs.filter(r => r.from === me && r.st === "wait").map(r => ({ ...r, who: nick(r.to) }));
     // さくしゃの ほんとうの ばんごうと なまえは、さくしゃとの チャットでは みせない
     const AU = { no: "author", nick: "さくしゃ", icon: "✏️" }, hide = (r, n) => !!r.author && n === this.author && me !== n, who = (r, n) => hide(r, n) ? AU : nick(n);
     const last = r => r.last ? { ...r.last, from: hide(r, r.last.from) ? "author" : r.last.from } : null;
     res.author = !!this.author && me === this.author;
-    res.rooms = Object.entries(c.rooms).filter(([, r]) => r.members.includes(me)).sort(([, a], [, b]) => (b.last?.at || 0) - (a.last?.at || 0)).map(([id, r]) => {
+    res.rooms = Object.entries(c.rooms).filter(([, r]) => r.members.includes(me) && (!ban || r.author)).sort(([, a], [, b]) => (b.last?.at || 0) - (a.last?.at || 0)).map(([id, r]) => {
       const others = r.members.filter(m => m !== me).map(n => who(r, n));
-      return { id, group: !!r.group, author: !!r.author, mute: !!r.mute && me === this.author, name: r.name || others[0]?.nick || "？", members: others, count: r.count || 0, last: last(r) };
+      return { id, group: !!r.group, author: !!r.author, mute: !!r.mute && me === this.author, banned: !!r.author && me === this.author && !!c.banned?.[r.members.find(m => m !== me)], name: r.name || others[0]?.nick || "？", members: others, count: r.count || 0, last: last(r) };
     });
     const rr = c.rooms[j.room];
     if (rr && rr.members.includes(me)) res.msgs = (await this.msgs(j.room)).slice(-80).map(m => { const w = who(rr, m.from); return { ...m, from: w.no, nick: w.nick, icon: w.icon, me: m.from === me }; });
