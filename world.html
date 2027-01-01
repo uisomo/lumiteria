@@ -8373,7 +8373,7 @@ function toggleRec() {
   if (!running || !window.LumiAlbum) return;
   const cvs = renderer.domElement; if (!window.MediaRecorder || !cvs.captureStream) return toast("🎥 この たんまつでは どうがが とれないみたい");
   const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
-  let st, mr; try { st = cvs.captureStream(30); mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:900000 } : { videoBitsPerSecond:900000 }); } catch (e) { return toast("🎥 この たんまつでは どうがが とれないみたい"); }
+  let st, mr; try { st = cvs.captureStream(30); mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:800000 } : { videoBitsPerSecond:800000 }); } catch (e) { return toast("🎥 この たんまつでは どうがが とれないみたい"); }
   const parts = [], t0 = Date.now();
   mr.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
   mr.onstop = async () => { clearInterval(recCtl?.iv); recCtl = null; recBtn(); st.getTracks().forEach(t => t.stop());
@@ -8434,9 +8434,9 @@ function roverTalk() {   // 🤖 かせいの ローバー
   return toast(`🤖 ローバー「${pickOne(L)}」<br>🔴 かせいの いしを 2こ もらった！`);
 }
 // 🎬 チャットで どうがを おくる（ちいさい どうが だけ）
-const VID_MAX = 1300000;   // バイト（おおきすぎると おくれない）
+const VID_MAX = 7400000;   // バイト（おおきすぎると おくれない。サーバーは わけて しまう。60びょう くらいまで）
 async function videoData(file) {
-  if (file.size > VID_MAX) throw new Error(`🎬 どうがが おおきすぎるよ（${(file.size/1e6).toFixed(1)}MB）。10びょう くらいの みじかい どうがに してね`);
+  if (file.size > VID_MAX) throw new Error(`🎬 どうがが おおきすぎるよ（${(file.size/1e6).toFixed(1)}MB）。60びょう くらいまでの どうがに してね`);
   const type = (file.type || "video/mp4").split(";")[0].replace("video/quicktime", "video/mp4");
   if (!/^video\/(mp4|webm)$/.test(type)) throw new Error("🎬 この どうがは おくれないよ");
   const buf = new Uint8Array(await file.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));

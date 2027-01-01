@@ -5,7 +5,7 @@ const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
-const MAX_VIDEO = 1800000, VIDEO_RE = /^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$/;   // 🎬 どうが（みじかい もの だけ）
+const MAX_VIDEO = 10000000, CHUNK = 1000000, KEEP_VIDEOS = 8, VIDEO_RE = /^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$/;   // 🎬 どうが（60びょう くらいまで。おおきいのは CHUNK ずつ わけて しまう。へや ごとに あたらしい KEEP_VIDEOS こ だけ のこす）
 const WISH_DAY = 5, WISH_DAY_AUTHOR = 30;   // ✨ AI MOD：1にちに たのめる かいすう
 const MAX_SDP = 16000, RING_MS = 30000, SEEN_MS = 25000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん（30びょう）・「いま ひらいている」と みなす じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -26,7 +26,7 @@ export default {
     if (req.method !== "POST" || url.pathname !== "/chat") return new Response("ルミテリア チャット", { status: 404, headers: h });
     const body = await req.text();
     if (body.length > 4000) {   // おおきいのは 📷 しゃしん だけ
-      let op; try { op = JSON.parse(body.length > MAX_VIDEO + 1000 ? "{}" : body).op; } catch {}
+      const op = body.length > MAX_VIDEO + 1000 ? "" : /"op":"(\w+)"/.exec(body.slice(0, 800))?.[1];   // ぜんぶ よまずに、あたまの ところだけ みる（どうがは おおきいので）
       if (op !== "photo" && !(op === "call" && body.length <= MAX_SDP + 2000)) return new Response('{"ok":false}', { status: 400, headers: h });
     }
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
@@ -114,6 +114,7 @@ export class Chat {
     });
   }
   async msgs(id) { return (await this.st.get("m:" + id)) || []; }
+  async delP(id) { const p = await this.st.get("p:" + id); if (p?.n) for (let i = 0; i < p.n; i++) await this.st.delete(`p:${id}:${i}`); await this.st.delete("p:" + id); }   // 📷🎬 しゃしん・どうがを けす（わけた ぶんも）
   save() { return this.st.put("meta", this.c); }
 
   async fetch(req) {
@@ -258,20 +259,21 @@ export class Chat {
         if (list.filter(x => x.from === me && now - x.at < 60000).length >= 8) return fail("すこし まってから おくってね");
         r.said = true;
       }
-      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.st.delete("p:" + x.p);
+      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.delP(x.p);
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
     } else if (op === "photo") {   // 📷 しゃしん。へやの ひと だけが みられる。ふるいのは けす
       const r = c.rooms[j.room], data = String(j.data || "");
       if (!r || r.author || !r.members.includes(me)) return fail("おくれなかったよ");
       const vid = data.startsWith("data:video/");
-      if (vid ? data.length > MAX_VIDEO || !VIDEO_RE.test(data) : data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail(vid ? "この どうがは おおきすぎるよ（10びょう くらいまで）" : "この しゃしんは おくれないよ");
+      if (vid ? data.length > MAX_VIDEO || !VIDEO_RE.test(data) : data.length > MAX_PHOTO || !PHOTO_RE.test(data)) return fail(vid ? "この どうがは おおきすぎるよ（60びょう くらいまで）" : "この しゃしんは おくれないよ");
       const list = await this.msgs(j.room);
       if (list.filter(m => m.p && m.from === me && now - m.at < 60000).length >= 6) return fail("しゃしんは すこし まってから おくってね");
       const id = crypto.randomUUID(), m = { from: me, t: vid ? "🎬 どうが" : "📷 しゃしん", p: id, at: now };
-      await this.st.put("p:" + id, { room: j.room, data });
+      if (data.length <= CHUNK) await this.st.put("p:" + id, { room: j.room, data });
+      else { const n = Math.ceil(data.length / CHUNK); for (let i = 0; i < n; i++) await this.st.put(`p:${id}:${i}`, data.slice(i*CHUNK, (i+1)*CHUNK)); await this.st.put("p:" + id, { room: j.room, n }); }
       list.push(m);
-      for (const x of [...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)]) { await this.st.delete("p:" + x.p); delete x.p; x.t = x.t.startsWith("🎬") ? "🎬 どうが（ふるいので きえたよ）" : "📷 しゃしん（ふるいので きえたよ）"; }
+      for (const x of new Set([...list.filter(x => x.p).slice(0, -KEEP_PHOTOS), ...list.filter(x => x.p && x.t.startsWith("🎬")).slice(0, -KEEP_VIDEOS), ...list.slice(0, -MAX_MSGS).filter(x => x.p)])) { await this.delP(x.p); delete x.p; x.t = x.t.startsWith("🎬") ? "🎬 どうが（ふるいので きえたよ）" : "📷 しゃしん（ふるいので きえたよ）"; }
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = m;
     } else if (op === "gift") {   // 🎁 コイン・もちものを おくる（ふたりの チャットだけ）。うけとれるのは あいてが 1かい だけ
@@ -283,7 +285,7 @@ export class Chat {
       const list = await this.msgs(j.room);
       if (list.filter(m => m.g && m.from === me && now - m.at < 60000).length >= 10) return fail("おくりものは すこし まってから おくってね");
       const m = { from: me, t: "🎁 おくりもの", g: { id: crypto.randomUUID(), k, n }, at: now };
-      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.st.delete("p:" + x.p);
+      list.push(m); for (const x of list.slice(0, -MAX_MSGS)) if (x.p) await this.delP(x.p);
       await this.st.put("m:" + j.room, list.slice(-MAX_MSGS));
       r.count = (r.count || 0) + 1; r.last = { from: me, t: m.t, at: now };
     } else if (op === "claim") {
@@ -295,7 +297,10 @@ export class Chat {
       return [200, { ok: true, k: m.g.k, n: m.g.n }];
     } else if (op === "getphoto") {
       const r = c.rooms[j.room], p = r && r.members.includes(me) && await this.st.get("p:" + String(j.id || ""));
-      return p && p.room === j.room ? [200, { ok: true, data: p.data }] : fail("しゃしんが みつからないよ");
+      if (!p || p.room !== j.room) return fail("しゃしんが みつからないよ");
+      if (!p.n) return [200, { ok: true, data: p.data }];
+      let data = ""; for (let i = 0; i < p.n; i++) { const part = await this.st.get(`p:${j.id}:${i}`); if (typeof part !== "string") return fail("しゃしんが みつからないよ"); data += part; }
+      return [200, { ok: true, data }];
     } else if (op === "leave") {
       const r = c.rooms[j.room];
       if (r && r.group && r.members.includes(me)) r.members = r.members.filter(x => x !== me);
