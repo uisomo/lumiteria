@@ -66,7 +66,7 @@
       ${show.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${show.map(i => `<button data-it="${i.id}" style="position:relative;padding:0;border:${sel.includes(i.id) ? "4px solid #7ddb3c" : "0"};border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#0006;color:#fff;cursor:pointer">
         ${i.thumb ? `<img src="${i.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">` : `<span style="font-size:40px">${i.kind === "video" ? "🎬" : "📷"}</span>`}
         ${i.kind === "video" ? `<span style="position:absolute;left:6px;top:6px;background:#000a;border-radius:8px;padding:1px 6px;font-size:13px">🎬 ${i.secs ? i.secs + "びょう" : "どうが"}</span>` : ""}
-        ${sel.includes(i.id) ? `<span style="position:absolute;right:6px;top:6px;background:#7ddb3c;color:#123;border-radius:50%;width:30px;height:30px;line-height:30px;font-size:16px;font-weight:bold">${sel.indexOf(i.id) + 1}</span>` : ""}
+        ${sel.includes(i.id) ? `<span data-ck style="position:absolute;right:6px;top:6px;background:#7ddb3c;color:#123;border-radius:50%;width:30px;height:30px;line-height:30px;font-size:16px;font-weight:bold">${sel.indexOf(i.id) + 1}</span>` : ""}
         <span style="position:absolute;left:0;right:0;bottom:0;background:#0009;font-size:11px;padding:2px 4px;text-align:left">${new Date(i.at).toLocaleDateString("ja-JP")} ${esc(i.where)}</span></button>`).join("")}</div>`
         : `<p style="text-align:center;margin:40px 0;font-size:17px">まだ なにも ないよ。<br>ゲームの なかで 📷 しゃしん や 🎥 どうが を とってみよう！</p>`}
       <p style="font-size:12px;opacity:.75;margin-top:14px">📦 ${items.length} / ${MAX}（いっぱいに なると ふるいのから きえるよ）。アルバムは この たんまつの なかだけに あるよ</p>
@@ -76,7 +76,14 @@
     if (opt.pick) {   // ✅ えらぶ（なんこでも。${PICK_MAX}こ まで）
       box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => { const id = b.dataset.it, k = sel.indexOf(id);
         if (k >= 0) sel.splice(k, 1); else if (sel.length >= PICK_MAX) return alert(`いっぺんに おくれるのは ${PICK_MAX}こ までだよ`); else sel.push(id);
-        const y = box.scrollTop; open(opt).then(() => { if (box) box.scrollTop = y; }); });
+        mark(); });
+      const mark = () => {   // ✅ えらんだ しるしを その ばで かきかえる（がめんを つくりなおさない）
+        box.querySelectorAll("[data-it]").forEach(b => { const n = sel.indexOf(b.dataset.it); b.style.border = n >= 0 ? "4px solid #7ddb3c" : "0";
+          let c = b.querySelector("[data-ck]"); if (n < 0) { c?.remove(); return; }
+          if (!c) { c = document.createElement("span"); c.dataset.ck = ""; c.style.cssText = "position:absolute;right:6px;top:6px;background:#7ddb3c;color:#123;border-radius:50%;width:30px;height:30px;line-height:30px;font-size:16px;font-weight:bold"; b.appendChild(c); }
+          c.textContent = n + 1; });
+        const sb = box.querySelector("[data-send]"); sb.disabled = !sel.length; sb.style.background = sel.length ? "#7ddb3c" : "#ffffff33"; sb.style.color = sel.length ? "#123" : "#fff9";
+        sb.textContent = sel.length ? `✅ えらんだ ${sel.length}こを おくる` : "👆 おくりたい ものを タップしてね"; };
       box.querySelector("[data-send]").onclick = () => { const pick = sel.map(id => items.find(i => i.id === id)).filter(Boolean); opt._sel = []; close(); opt.onPick?.(pick); };
     } else box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => view(items.find(i => i.id === b.dataset.it), opt));
   }
