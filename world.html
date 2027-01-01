@@ -7004,7 +7004,7 @@ async function openRoom(id) {
     if (list._html !== html) { list._html = html; list.innerHTML = html; photoFill(list, id);
       list.querySelectorAll("[data-gift]").forEach(b => b.onclick = async () => { b.disabled = true;
         try { const r = await chatCall({ op:"claim", room:id, id:b.dataset.gift }); toast(r.ok ? `🎁 ${giftName(r)} を もらった！${giftGet(r.k, r.n)}` : r.err || "うけとれなかったよ"); draw(); } catch (e) { b.disabled = false; toast("📡 うけとれなかったよ"); } }); }
-    $("#chPh").hidden = !!r.author; $("#chNote").hidden = !r.author || d.author; $("#chAdm").hidden = !r.author || !d.author; $("#chMute").textContent = r.mute ? "🔔 チャットを また うけとる" : "🔇 チャットだけ とめる"; $("#chBan").textContent = r.banned ? "✅ とめるのを やめる（また あそべる）" : "🚫 この ひとを とめる（ルミテリアが できなくなる）";
+    $("#chPh").hidden = !!r.author; $("#chMany").hidden = !!r.author; $("#chNote").hidden = !r.author || d.author; $("#chAdm").hidden = !r.author || !d.author; $("#chMute").textContent = r.mute ? "🔔 チャットを また うけとる" : "🔇 チャットだけ とめる"; $("#chBan").textContent = r.banned ? "✅ とめるのを やめる（また あそべる）" : "🚫 この ひとを とめる（ルミテリアが できなくなる）";
     $("#chCall").hidden = r.group || r.author || !r.members[0]; $("#chCall").onclick = () => callStart(r.members[0]);
     $("#chGift").hidden = r.group || r.author; $("#chGift").onclick = () => openGift(id, r.name, draw);
     if (atBottom || !list.dataset.init) { list.scrollTop = list.scrollHeight; list.dataset.init = 1; }
@@ -7012,7 +7012,7 @@ async function openRoom(id) {
   };
   openMenu(`<h2 id="chTitle">💬</h2><div id="chNote" class="profrule" hidden>✏️ <b>「こういうふうに してほしいな」と おもったことを おくってね！</b><br>ほんとうの なまえ・でんわばんごう・じゅうしょ・がっこうは かかないでね</div>
     <p id="chAdm" hidden><button id="chLink">⭐ ほしかけの ボタンを おくる</button><button id="chMute">🔇</button><button id="chBan">🚫</button></p><div id="chMsgs" style="height:46vh;overflow:auto;background:#eef4fb;border-radius:12px;padding:8px"></div>
-    <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><button id="chGift" aria-label="おくりものを おくる" hidden>🎁</button><button id="chCall" aria-label="つうわする" hidden>📞</button><input id="chFile" type="file" accept="image/*,video/*" multiple hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
+    <p style="display:flex;gap:6px;margin-top:8px"><button id="chPh" aria-label="しゃしんを おくる">📷</button><button id="chMany" aria-label="しゃしんや どうがを いっきに おくる">📤 いっきに</button><button id="chGift" aria-label="おくりものを おくる" hidden>🎁</button><button id="chCall" aria-label="つうわする" hidden>📞</button><input id="chFile" type="file" accept="image/*,video/*" multiple hidden><input id="chTx" type="text" maxlength="200" placeholder="メッセージ" style="flex:1"><button id="chSend">おくる</button></p>
     <p style="display:flex;justify-content:space-between"><button data-back>← チャット いちらん</button><button data-close>${running ? "とじる" : "← タイトルに もどる"}</button></p>`, "chat");
   const send = async () => { const t = $("#chTx").value.trim(); if (!t) return; $("#chTx").value = ""; try { const r = await chatCall({ op:"send", room:id, text:t }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 おくれなかったよ"); } draw(); };
   const adm = op => async () => { try { const r = await chatCall({ op, room:id }); if (!r.ok) toast(r.err); } catch (e) { toast("📡 うまく いかなかったよ"); } draw(); };
@@ -7032,7 +7032,9 @@ async function openRoom(id) {
     if (!ok.length) return;
     manyView(ok, async () => { for (let i = 0; i < ok.length; i++) await doSend(ok[i].data, `📤 おくっているよ… ${i + 1} / ${ok.length}`); toast(`✅ ${ok.length}こ おくったよ！`); });
   };
-  $("#chPh").onclick = () => mediaChooser(() => $("#chFile").click(), async picks => { try { const fs = []; for (const it of [].concat(picks)) { const blob = await LumiAlbum.blob(it.id); if (blob) fs.push(new File([blob], it.kind === "video" ? "video" : "photo.jpg", { type:blob.type || (it.kind === "video" ? "video/mp4" : "image/jpeg") })); } if (fs.length) sendMany(fs); } catch (e) { toast("📔 アルバムから よみこめなかったよ"); } });
+  const fromAlbum = async picks => { try { const fs = []; for (const it of [].concat(picks)) { const blob = await LumiAlbum.blob(it.id); if (blob) fs.push(new File([blob], it.kind === "video" ? "video" : "photo.jpg", { type:blob.type || (it.kind === "video" ? "video/mp4" : "image/jpeg") })); } if (fs.length) sendMany(fs); } catch (e) { toast("📔 アルバムから よみこめなかったよ"); } };
+  $("#chPh").onclick = () => mediaChooser(() => $("#chFile").click(), fromAlbum);
+  $("#chMany").onclick = () => { if (!window.LumiAlbum) return toast("📔 アルバムが ひらけなかったよ"); LumiAlbum.open({ pick:true, onPick:fromAlbum }); };   // 📤 いっきに おくる：すぐ アルバムで えらぶ
   $("#chFile").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) sendMany(fs); };
   $("#chSend").onclick = send; $("#chTx").onkeydown = e => { if (e.key === "Enter") send(); };
   screen.querySelector("[data-back]").onclick = () => banned() ? showTitle() : openChat(); screen.querySelector("[data-close]").onclick = chatDone;
