@@ -49,7 +49,7 @@
   }
 
   // ---------- がめん ----------
-  let box = null, tab = "all";
+  let box = null, tab = "all"; const PICK_MAX = 6;
   function close(opt) { if (box) { box.remove(); box = null; } opt?.onClose?.(); }
   async function open(opt = {}) {
     if (box) box.remove();
@@ -57,20 +57,28 @@
     box.style.cssText = "position:fixed;inset:0;z-index:10030;background:linear-gradient(#2b3f9a,#0b1230);color:#f4f1fb;overflow:auto;padding:16px 12px 40px;font-family:'Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif";
     document.body.appendChild(box);
     let items = []; try { items = await list(); } catch (e) { box.innerHTML = `<p>😢 アルバムが ひらけなかったよ</p><p><button data-x>とじる</button></p>`; box.querySelector("[data-x]").onclick = () => close(opt); return; }
+    const sel = opt.pick ? (opt._sel ||= []) : [];
     const show = items.filter(i => tab === "all" || i.kind === tab), B = "min-height:44px;border-radius:12px;border:0;padding:6px 12px;font-size:15px;font-weight:bold;";
     box.innerHTML = `<div style="max-width:760px;margin:0 auto">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2 style="margin:6px 0">📔 ルミテリアの アルバム</h2><button data-x style="${B}">✖ とじる</button></div>
-      <p style="margin:4px 0 10px;font-size:14px;opacity:.9">${opt.pick ? "👉 おくりたい しゃしんか どうがを えらんでね" : "ゲームの なかで 📷しゃしん・🎥どうがを とると ここに はいるよ（K：しゃしん　J：どうが）"}</p>
+      <p style="margin:4px 0 10px;font-size:14px;opacity:.9">${opt.pick ? `👉 おくりたい しゃしんや どうがを タップして えらんでね（${PICK_MAX}こ まで いっしょに おくれるよ）` : "ゲームの なかで 📷しゃしん・🎥どうがを とると ここに はいるよ（K：しゃしん　J：どうが）"}</p>
       <div style="display:flex;gap:6px;margin-bottom:10px">${[["all","ぜんぶ"],["photo","📷 しゃしん"],["video","🎬 どうが"]].map(([k, n]) => `<button data-tab="${k}" style="${B}flex:1;${tab === k ? "background:#ffd34d;color:#2b1c00" : "background:#ffffff22;color:#fff"}">${n}</button>`).join("")}</div>
-      ${show.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${show.map(i => `<button data-it="${i.id}" style="position:relative;padding:0;border:0;border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#0006;color:#fff;cursor:pointer">
+      ${show.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${show.map(i => `<button data-it="${i.id}" style="position:relative;padding:0;border:${sel.includes(i.id) ? "4px solid #7ddb3c" : "0"};border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#0006;color:#fff;cursor:pointer">
         ${i.thumb ? `<img src="${i.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">` : `<span style="font-size:40px">${i.kind === "video" ? "🎬" : "📷"}</span>`}
         ${i.kind === "video" ? `<span style="position:absolute;left:6px;top:6px;background:#000a;border-radius:8px;padding:1px 6px;font-size:13px">🎬 ${i.secs ? i.secs + "びょう" : "どうが"}</span>` : ""}
+        ${sel.includes(i.id) ? `<span style="position:absolute;right:6px;top:6px;background:#7ddb3c;color:#123;border-radius:50%;width:30px;height:30px;line-height:30px;font-size:16px;font-weight:bold">${sel.indexOf(i.id) + 1}</span>` : ""}
         <span style="position:absolute;left:0;right:0;bottom:0;background:#0009;font-size:11px;padding:2px 4px;text-align:left">${new Date(i.at).toLocaleDateString("ja-JP")} ${esc(i.where)}</span></button>`).join("")}</div>`
         : `<p style="text-align:center;margin:40px 0;font-size:17px">まだ なにも ないよ。<br>ゲームの なかで 📷 しゃしん や 🎥 どうが を とってみよう！</p>`}
-      <p style="font-size:12px;opacity:.75;margin-top:14px">📦 ${items.length} / ${MAX}（いっぱいに なると ふるいのから きえるよ）。アルバムは この たんまつの なかだけに あるよ</p></div>`;
+      <p style="font-size:12px;opacity:.75;margin-top:14px">📦 ${items.length} / ${MAX}（いっぱいに なると ふるいのから きえるよ）。アルバムは この たんまつの なかだけに あるよ</p>
+      ${opt.pick ? `<div style="position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(#0b123000,#0b1230 40%)"><button data-send ${sel.length ? "" : "disabled"} style="${B}width:100%;min-height:54px;font-size:17px;background:${sel.length ? "#7ddb3c" : "#ffffff33"};color:${sel.length ? "#123" : "#fff9"}">${sel.length ? `✅ えらんだ ${sel.length}こを おくる` : "👆 おくりたい ものを タップしてね"}</button></div>` : ""}</div>`;
     box.querySelector("[data-x]").onclick = () => close(opt);
     box.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; open(opt); });
-    box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => view(items.find(i => i.id === b.dataset.it), opt));
+    if (opt.pick) {   // ✅ えらぶ（なんこでも。${PICK_MAX}こ まで）
+      box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => { const id = b.dataset.it, k = sel.indexOf(id);
+        if (k >= 0) sel.splice(k, 1); else if (sel.length >= PICK_MAX) return alert(`いっぺんに おくれるのは ${PICK_MAX}こ までだよ`); else sel.push(id);
+        const y = box.scrollTop; open(opt).then(() => { if (box) box.scrollTop = y; }); });
+      box.querySelector("[data-send]").onclick = () => { const pick = sel.map(id => items.find(i => i.id === id)).filter(Boolean); opt._sel = []; close(); opt.onPick?.(pick); };
+    } else box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => view(items.find(i => i.id === b.dataset.it), opt));
   }
   async function view(it, opt) {
     if (!it || !box) return; const b = await blob(it.id); if (!b) return open(opt);
