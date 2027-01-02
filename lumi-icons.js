@@ -6,6 +6,7 @@
   "use strict";
   const DATA = window.LUMI_ICONS || {};
   const RE = /\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|[\u2B05-\u2B07\u2194-\u21AA]\uFE0F?/gu;
+  const ANY = new RegExp(RE.source, "u");   // g なしで しらべる（lastIndex が ずれないように）
   const key = e => e.replace(/\uFE0F/g, "");
   const has = e => Object.prototype.hasOwnProperty.call(DATA, key(e));
   const url = {}, img = {};
@@ -40,8 +41,8 @@
     if (n.nodeType === 3) return fixText(n);
     if (n.nodeType !== 1 || SKIP.test(n.nodeName) || n.classList?.contains("lmi")) return;
     const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), l = [];
-    while (w.nextNode()) if (RE.test(w.currentNode.nodeValue)) l.push(w.currentNode);
-    RE.lastIndex = 0; l.forEach(fixText);
+    while (w.nextNode()) if (ANY.test(w.currentNode.nodeValue)) l.push(w.currentNode);
+    l.forEach(fixText);
   }
   let q = new Set(), sch = false;
   const flush = () => { sch = false; const l = q; q = new Set(); l.forEach(n => n.isConnected && walk(n)); };
