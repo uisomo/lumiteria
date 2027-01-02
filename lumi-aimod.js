@@ -175,16 +175,13 @@ export function initAiMods(c) {
   function html(inG) {
     const list = L.map(m => `<div class="row" style="align-items:center;gap:6px"><div class="grow"><b>${esc(m.name)}</b><small>「${esc(m.wish)}」</small></div>
       <button data-aion="${m.id}" aria-pressed="${m.on}" style="min-height:40px;${m.on ? "background:#7ddb3c;color:#123" : ""}">${m.on ? "🟢 つかう" : "⏸️ やすみ"}</button><button data-aidel="${m.id}" aria-label="けす" style="min-height:40px">🗑️</button></div>`).join("");
+    if (!list) return "";
     return `<div data-aibox style="border:2px solid #b98bff;border-radius:16px;padding:10px 12px;margin-bottom:12px;background:rgba(122,63,224,.18)">
-      <h3 style="margin:0 0 6px">✨ AIに たのむ</h3>
-      <textarea data-wish rows="2" maxlength="200" placeholder="こうゆうのが ほしいな っていうのを 入れてね" aria-label="ほしい きのう" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:10px;padding:8px"></textarea>
-      <p style="text-align:center;margin:8px 0 4px"><button class="big" data-wishgo>✨ やる</button></p>
-      <p class="note" data-wishmsg style="margin:4px 0">かいた きのうが あなたの ゲームだけに ふえるよ（1にち 5かいまで）${inG ? "" : "。じぶんの せかいで うごくよ"}</p>
-      ${list ? `<h3 style="margin:10px 0 4px">✨ つくった AI MOD</h3>${list}` : ""}</div>`;
+      ${list ? `<h3 style="margin:0 0 4px">✨ まえに AIで つくった MOD</h3>${list}` : ""}</div>`;
   }
   function bind($, reopen) {
-    const go = $("[data-wishgo]"), msg = $("[data-wishmsg]"), ta = $("[data-wish]"); if (!go) return;
-    go.onclick = async () => { const text = ta.value.trim(); if (!text) { ta.focus(); return c.toast("✏️ ほしい ものを かいてね"); }
+    const go = $("[data-wishgo]"), msg = $("[data-wishmsg]"), ta = $("[data-wish]");
+    if (go) go.onclick = async () => { const text = ta.value.trim(); if (!text) { ta.focus(); return c.toast("✏️ ほしい ものを かいてね"); }
       if (L.length >= MAX) return c.toast(`✨ AI MODは ${MAX}こまで。どれか 🗑️ けしてね`);
       go.disabled = true; ta.disabled = true; go.textContent = "✨ つくっているよ…"; msg.textContent = "AIが かんがえているよ。30びょうくらい まってね";
       let d; try { d = await c.api({ op:"wish", text }); } catch (e) { d = { ok:false, err:e?.message === "noprof" ? "👤 さきに タイトルで プロフィールを つくってね" : "📡 つながらなかったよ。インターネットを たしかめてね" }; }

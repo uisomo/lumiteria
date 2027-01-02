@@ -280,7 +280,6 @@
     <button id="bPhoto">📷 しゃしん<kbd>K</kbd></button>
     <button id="bRec">🎥 どうが<kbd>J</kbd></button>
     <button id="bAlbum">📔 アルバム</button>
-    <button id="bAi">✨ AIに たのむ<kbd>I</kbd></button>
     <button id="bView">👀 してん<kbd>V</kbd></button>
     <button id="bHelp">❓ そうさ<kbd>H</kbd></button>
     <button id="bMenu">≡</button>
@@ -2466,7 +2465,6 @@ addEventListener("keydown", e => {
   if (e.code === "KeyC") { if (!e.repeat) openDress(); return; }
   if (e.code === "KeyK") { if (!e.repeat) takePhoto(); return; }
   if (e.code === "KeyJ") { if (!e.repeat) toggleRec(); return; }
-  if (e.code === "KeyI") { if (!e.repeat) aiOpen(); return; }
   if (driving && n && ![1,3,4,5].includes(n)) return;
   if (n && !e.repeat) { if (!inside) NUMACT[n](); else if (n === 1) insideAct(); else if ([3,4,5].includes(n)) NUMACT[n](); }
   if (e.code === "Space" && (!inside || inside === HEAVEN || inside === MOON) && !e.repeat) jump(); else if (e.code === "Space" && !driving && (!inside || inside === HEAVEN || inside === MOON)) jump();
@@ -2528,7 +2526,7 @@ $("#bPhone").onclick = () => !menuOpen && openPhone();
 $("#bMission").onclick = () => !menuOpen && openMissions();
 $("#bChest").onclick = () => !menuOpen && openChests();
 $("#bDress").onclick = () => !menuOpen && openDress();
-$("#bPhoto").onclick = () => !menuOpen && takePhoto(); $("#bRec").onclick = () => toggleRec(); $("#bAlbum").onclick = () => !menuOpen && openAlbum(); $("#bAi").onclick = () => !menuOpen && aiOpen();
+$("#bPhoto").onclick = () => !menuOpen && takePhoto(); $("#bRec").onclick = () => toggleRec(); $("#bAlbum").onclick = () => !menuOpen && openAlbum();
 // スマホ：ヒントの キーを ボタンの えに かえる（E→🚪・1→✊ など）
 if (isTouch) { const hint = $("#hint"), KEYIC = { E:"🚪", 1:"✊", 2:"🕳️", 3:"🍓", 7:"🐾", 8:"🔄", C:"👕", R:"🏃" };
   new MutationObserver(() => { const t = hint.innerHTML, n = t.replace(/(^|[　\s>（(・])([E1-9CR])(?:\/[E1-9CR])*：/g, (m, pre, k) => pre + (KEYIC[k] || k) + "："); if (n !== t) hint.innerHTML = n; })
@@ -4242,7 +4240,7 @@ function openPhone() {
       ${app("sos", "🆘", "きんきゅう だっしゅつ")}${app("dad", "📞", "おとうさんに でんわ")}${app("teeth", "🦷", "はの チェック")}
       ${app("car", "🚗", "くるまを よぶ")}${app("season", "🌸", "きせつ")}${app("hw", "📝", "しゅくだい")}
       ${app("dress", "👕", "きがえ")}${app("news", "📬", "おしらせ")}${app("camera", "📷", "カメラ")}
-      ${app("album", "📔", "アルバム")}${app("ai", "✨", "AIに たのむ")}
+      ${app("album", "📔", "アルバム")}
       ${S.job === "santa" ? app("santa", "🎅", "サンタの おしごと") : ""}
     </div><p style="text-align:center;margin-top:14px"><button data-close>とじる<kbd>P</kbd></button></p>`, "phone");
   const back = `<p style="text-align:center;margin-top:14px"><button data-back>← スマホに もどる</button></p>`;
@@ -4259,8 +4257,8 @@ function openPhone() {
         <p>${Object.entries(MEDS).map(([k, M]) => `${M.ic} ${M.name} ${S.inv[k]||0}こ`).join("　")}</p>${back}`, "phone");
       screen.querySelector("[data-back]").onclick = openPhone; },
     idea:() => openIdeaBox(openPhone, false),
-    camera:() => { closeMenu(); setTimeout(takePhoto, 120); }, album:() => openAlbum(openPhone), ai:() => aiOpen(),
-    news:() => { openMenu(`<h2>📬 おしらせ</h2><details style="border:2px solid #b98bff;border-radius:14px;padding:8px 12px;margin-bottom:10px;background:rgba(122,63,224,.18)"><summary style="cursor:pointer;font-weight:bold">📌 ✨ あたらしい MOD「AIに たのむ」の せつめい</summary>${AI_NEWS}</details>${toastLog.length ? toastLog.map(l => `<div class="row"><div class="grow">${l.t}<small>${l.at}</small></div></div>`).join("") : `<p class="note">まだ おしらせは ないよ</p>`}${back}`, "phone");
+    camera:() => { closeMenu(); setTimeout(takePhoto, 120); }, album:() => openAlbum(openPhone),
+    news:() => { openMenu(`<h2>📬 おしらせ</h2>${toastLog.length ? toastLog.map(l => `<div class="row"><div class="grow">${l.t}<small>${l.at}</small></div></div>`).join("") : `<p class="note">まだ おしらせは ないよ</p>`}${back}`, "phone");
       screen.querySelector("[data-back]").onclick = openPhone; },
     sos:() => { closeMenu(); emergencyEscape(); },
     dad:() => { closeMenu(); toast(`📞 👨 おとうさん「${S.ill ? "だいじょうぶか？ 🏨びょういんに いくんだぞ" : (S.teeth||0) >= 60 ? "はみがき してるか？ 🦷はいしゃにも いこうな" : pickOne(DAD_LINES)}」`); },
@@ -5712,7 +5710,6 @@ function showTitle() {
       <button class="tbtn set" id="tSet">⚙️ せってい<small>おんりょう・もんだい など</small></button>
       <button class="tbtn set" id="tPar" style="grid-column:1/-1">👪 おやの せってい<small>おうちの ひとと やってね</small></button>
       <button class="tbtn mod" id="tAlbum">📔 アルバム<small>とった しゃしんと どうが</small></button>
-      <button class="tbtn mod" id="tAi">✨ AIに たのむ<small>ほしい きのうを かいて やる</small></button>
       <button class="tbtn help" id="tIdea">💡 いけんばこ<small>「こうしてほしい」を おしえてね</small></button>
     </div></div>`);
   $("#tIdea").onclick = () => openIdeaBox(showTitle, true);
@@ -5726,8 +5723,8 @@ function showTitle() {
   $("#tChat").onclick = () => openChat();
   $("#tGacha").onclick = () => showGacha(null);
   $("#tUp").onclick = showUpgrade;
-  $("#tAlbum").onclick = () => openAlbum(); $("#tAi").onclick = aiOpen;
-  planNotice(); aiNotice(); banCheck();
+  $("#tAlbum").onclick = () => openAlbum();
+  planNotice(); banCheck();
 }
 // ✨ AI MOD の おしらせ（この たんまつで 1かいだけ でる。📱「おしらせ」の いちばん うえで いつでも よめる）
 const AI_NEWS = `<ul style="text-align:left;padding-left:1.2em;margin:8px 0;line-height:1.6;font-size:14px">
@@ -8412,7 +8409,7 @@ function openAlbum(back) {
   const wasMenu = menuOpen; menuOpen = true;
   LumiAlbum.open({ onClose:() => { menuOpen = wasMenu && menuKind != null; if (back) back(); } });
 }
-function aiOpen() { if (banned()) return; MODS.openAi?.(); }
+function aiOpen() {}   // ✨ AIに たのむは おやすみ（2027-01-02）
 
 // ---------- 🚫 さくしゃに とめられた とき（いけんばこ・さくしゃと チャット・おやの せってい だけ） ----------
 const BAN_KEY = "lumi-ban";
