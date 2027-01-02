@@ -10,6 +10,7 @@
 <script src="lumi-study.js"></script>
 <script src="lumi-call.js"></script>
 <script src="lumi-album.js"></script>
+<script src="lumi-snap.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ルミテリア（るみテリア）- スマホで あそべる ぼうけんゲーム</title>
 <meta name="description" content="ルミテリア（るみテリア・Lumiteria）は スマホや パソコンで すぐ あそべる こどもむけの 3D ぼうけんゲーム。まち・がっこう・おやしき・てんごく・じどうしゃ で あそぼう。">
@@ -252,6 +253,13 @@
   .helpsec { background:#2a2440; border-radius:12px; padding:10px 14px; margin:8px 0; line-height:1.9; font-size:14px; } .helpsec b { color:var(--accent); }
   .tbtn.chat { --a:#5ee0ff; --b:#1d8fd1; --g:rgba(60,190,255,.85); grid-column:1 / -1; font-size:clamp(18px,3vw,26px); padding:14px 8px; }
   .tbtn.mod { --a:#7af0b0; --b:#7a3df0; --g:rgba(150,120,255,.8); }
+  /* 📷 ゲームを はじめる まえの カメラ */
+  #snapbar { display:none; position:fixed; right:12px; bottom:12px; z-index:40; gap:8px; align-items:center; }
+  body:has(#screen.titlebg:not([hidden])) #snapbar, #snapbar.rec { display:flex; }
+  #snapbar button { min-width:52px; min-height:52px; border-radius:26px; border:3px solid #fff; background:#ffd34d; color:#2b1c00; font-size:22px; font-weight:900; padding:0 12px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  #snapbar.rec #sbRec { background:#c9302a; color:#fff; font-size:16px; }
+  #snapmsg { position:absolute; right:0; bottom:62px; width:max-content; max-width:calc(100vw - 24px); background:var(--panel); border:2px solid var(--accent); border-radius:16px; padding:8px 14px; font-size:15px; }
+  .titlebg .titlewrap { padding-bottom:76px; }
   .tbtn.surv { --a:#ffb03a; --b:#e0531a; --g:rgba(255,140,40,.85); grid-column:1 / -1; }
 </style>
 </head>
@@ -311,6 +319,7 @@
   <div id="fpad" hidden><div class="ft">🤝 ともだち</div><div class="frow"><div id="fstick"><i></i></div><div class="fbtns"><button data-f="act">✊</button><button data-f="jump">⬆️</button></div></div></div>
 </div>
 <div id="screen" class="overlay"></div>
+<div id="snapbar"><div id="snapmsg" role="status" hidden></div><button id="sbPhoto" aria-label="しゃしんを とる" title="しゃしん（K）">📷</button><button id="sbRec" aria-label="どうがを とる" title="どうが（J）">🎥</button></div>
 <div id="sleepfx">💤</div>
 <div id="lvpop" hidden></div>
 
@@ -2450,6 +2459,7 @@ addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   keys[e.code] = true;
   if (trainRide) return;   // 🚄 でんしゃに のっている あいだ
+  if (!running && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code === "KeyK") return void takePhoto(); if (e.code === "KeyJ") return void toggleRec(); }   // 📷 はじめる まえでも とれる
   if (!running) { if (e.code === "Escape" && menuKind === "title") { const bf = document.querySelector("#backfix"); if (bf) bf.click(); } return; }
   if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
   if (e.code === "Escape") { if (menuOpen) { if (menuKind !== "dead") closeMenu(); } else if (buildMode) setBuild(null); else openPause(); return; }
@@ -2528,7 +2538,7 @@ $("#bPhone").onclick = () => !menuOpen && openPhone();
 $("#bMission").onclick = () => !menuOpen && openMissions();
 $("#bChest").onclick = () => !menuOpen && openChests();
 $("#bDress").onclick = () => !menuOpen && openDress();
-$("#bPhoto").onclick = () => !menuOpen && takePhoto(); $("#bRec").onclick = () => toggleRec(); $("#bAlbum").onclick = () => !menuOpen && openAlbum();
+$("#bPhoto").onclick = () => !menuOpen && takePhoto(); $("#bRec").onclick = () => toggleRec(); $("#sbPhoto").onclick = () => takePhoto(); $("#sbRec").onclick = () => toggleRec(); $("#bAlbum").onclick = () => !menuOpen && openAlbum();
 // スマホ：ヒントの キーを ボタンの えに かえる（E→🚪・1→✊ など）
 if (isTouch) { const hint = $("#hint"), KEYIC = { E:"🚪", 1:"✊", 2:"🕳️", 3:"🍓", 7:"🐾", 8:"🔄", C:"👕", R:"🏃" };
   new MutationObserver(() => { const t = hint.innerHTML, n = t.replace(/(^|[　\s>（(・])([E1-9CR])(?:\/[E1-9CR])*：/g, (m, pre, k) => pre + (KEYIC[k] || k) + "："); if (n !== t) hint.innerHTML = n; })
@@ -5476,6 +5486,7 @@ function startGame() {
   S.pets.forEach((p,i) => spawnAnimal(p.kind, P.x + Math.cos(i*1.3)*3, P.z + Math.sin(i*1.3)*3, true));
   if (!S.hp || S.hp <= 0) S.hp = maxHP();
   closeMenu(); $("#hud").hidden = false; if (isTouch) $("#touch").hidden = false;
+  if (recCtl?.title) recCtl.stop();   // 🎥 タイトルの どうがは ここまで
   running = true; last = performance.now(); moreStart();
 }
 // うまれた ばしょの まち（おみせ・スーパー・ふんすいの ひろば・はたけ・まちの 家）
@@ -8376,35 +8387,41 @@ let recCtl = null;
 const curScene = () => inside === HEAVEN ? hvScene : inside === MOON ? moonScene : inside === SPACE ? spaceScene : inside ? inScene : scene;
 function placeName() { if (inside === MOON) return PLANETS[moonKind].ic + " " + PLANETS[moonKind].n; if (inside === SPACE) return PLANETS[spDest].ic + " " + PLANETS[spDest].n; if (inside === HEAVEN) return "😇 てんごく";
   if (inside) return (BUILDS[inside.type]?.icon || "🏠") + " " + (BUILDS[inside.type]?.name || FUN[inside.type]?.name || "たてもの"); if (farCur) return farCur.name; return WL()?.n || "🌍 ルミテリア"; }
-function flashFx() { const f = document.createElement("div"); f.style.cssText = "position:fixed;inset:0;background:#fff;z-index:9000;pointer-events:none;transition:opacity .5s"; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = 0; })); setTimeout(() => f.remove(), 600); }
+function flashFx() { const f = document.createElement("div"); f.dataset.flash = "1"; f.style.cssText = "position:fixed;inset:0;background:#fff;z-index:9000;pointer-events:none;transition:opacity .5s"; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = 0; })); setTimeout(() => f.remove(), 600); }
+const TITLE_PLACE = "🌈 タイトル";
+let snapT = 0;
+function snapSay(t) { if (running) return toast(t); const m = $("#snapmsg"); m.textContent = t; m.hidden = false; clearTimeout(snapT); snapT = setTimeout(() => { m.hidden = true; }, 2800); }   // タイトルでは toast が みえないので こっちに だす
 async function takePhoto() {
-  if (!running || !window.LumiAlbum) return;
-  renderer.render(curScene(), camera);
-  const src = renderer.domElement, k = Math.min(1, 1600/src.width), c = document.createElement("canvas"); c.width = Math.round(src.width*k); c.height = Math.round(src.height*k);
+  const title = !running; if (!window.LumiAlbum || (title && !window.LumiSnap)) return;
+  const where = title ? TITLE_PLACE : placeName();
+  if (!title) renderer.render(curScene(), camera);
+  const src = title ? LumiSnap.shot() : renderer.domElement, k = Math.min(1, 1600/src.width), c = document.createElement("canvas"); c.width = Math.round(src.width*k); c.height = Math.round(src.height*k);
   const x = c.getContext("2d"); x.drawImage(src, 0, 0, c.width, c.height);
-  const fs = Math.max(14, Math.round(c.width/50)), d = new Date(), label = `📷 ルミテリア　${placeName()}　${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  const fs = Math.max(14, Math.round(c.width/50)), d = new Date(), label = `📷 ルミテリア　${where}　${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = "bottom"; x.fillStyle = "rgba(0,0,0,.45)"; const w = x.measureText(label).width; x.fillRect(8, c.height - fs - 18, w + 20, fs + 12); x.fillStyle = "#fff"; x.fillText(label, 18, c.height - 12);
   flashFx();
-  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9)); if (!blob) return toast("😢 しゃしんが とれなかったよ");
-  try { await LumiAlbum.add({ kind:"photo", blob, w:c.width, h:c.height, where:placeName() }); cnt("photo"); toast("📸 パシャ！ 📔 ルミテリアの アルバムに いれたよ"); }
-  catch (e) { toast("😢 アルバムに いれられなかったよ（たんまつの あきが ないかも）"); }
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9)); if (!blob) return snapSay("😢 しゃしんが とれなかったよ");
+  try { await LumiAlbum.add({ kind:"photo", blob, w:c.width, h:c.height, where }); if (!title) cnt("photo"); snapSay("📸 パシャ！ 📔 ルミテリアの アルバムに いれたよ"); }
+  catch (e) { snapSay("😢 アルバムに いれられなかったよ（たんまつの あきが ないかも）"); }
 }
-function recBtn() { const b = $("#bRec"); if (!b) return; b.classList.toggle("on", !!recCtl); b.innerHTML = recCtl ? `⏹️ ${Math.floor((Date.now() - recCtl.t0)/1000)}びょう<kbd>J</kbd>` : "🎥 どうが<kbd>J</kbd>"; }
+function recBtn() { const sb = $("#sbRec"), on = !!recCtl?.title; $("#snapbar").classList.toggle("rec", on); sb.textContent = on ? `⏹️ ${Math.floor((Date.now() - recCtl.t0)/1000)}びょう` : "🎥"; sb.setAttribute("aria-label", on ? "どうがを とめる" : "どうがを とる");
+  const b = $("#bRec"); if (!b) return; b.classList.toggle("on", !!recCtl); b.innerHTML = recCtl ? `⏹️ ${Math.floor((Date.now() - recCtl.t0)/1000)}びょう<kbd>J</kbd>` : "🎥 どうが<kbd>J</kbd>"; }
 function toggleRec() {
   if (recCtl) return recCtl.stop();
-  if (!running || !window.LumiAlbum) return;
-  const cvs = renderer.domElement; if (!window.MediaRecorder || !cvs.captureStream) return toast("🎥 この たんまつでは どうがが とれないみたい");
+  const title = !running; if (!window.LumiAlbum || (title && !window.LumiSnap)) return;
+  if (!window.MediaRecorder || !renderer.domElement.captureStream) return snapSay("🎥 この たんまつでは どうがが とれないみたい");
   const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
-  let st, mr; try { st = cvs.captureStream(30); mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:800000 } : { videoBitsPerSecond:800000 }); } catch (e) { return toast("🎥 この たんまつでは どうがが とれないみたい"); }
+  const live = title ? LumiSnap.live() : null, cvs = live ? live.canvas : renderer.domElement;
+  let st, mr; try { st = cvs.captureStream(30); mr = new MediaRecorder(st, mime ? { mimeType:mime, videoBitsPerSecond:800000 } : { videoBitsPerSecond:800000 }); } catch (e) { live?.stop(); return snapSay("🎥 この たんまつでは どうがが とれないみたい"); }
   const parts = [], t0 = Date.now();
   mr.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
-  mr.onstop = async () => { clearInterval(recCtl?.iv); recCtl = null; recBtn(); st.getTracks().forEach(t => t.stop());
+  mr.onstop = async () => { clearInterval(recCtl?.iv); recCtl = null; recBtn(); live?.stop(); st.getTracks().forEach(t => t.stop());
     const type = (mr.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(parts, { type }), secs = Math.round((Date.now() - t0)/1000);
-    if (blob.size < 2000) return toast("🎥 どうがが みじかすぎたよ");
-    try { await LumiAlbum.add({ kind:"video", blob, secs, where:placeName() }); cnt("video"); toast(`🎬 ${secs}びょうの どうがを 📔 ルミテリアの アルバムに いれたよ`); } catch (e) { toast("😢 アルバムに いれられなかったよ（たんまつの あきが ないかも）"); } };
+    if (blob.size < 2000) return snapSay("🎥 どうがが みじかすぎたよ");
+    try { await LumiAlbum.add({ kind:"video", blob, secs, where:title ? TITLE_PLACE : placeName() }); if (!title) cnt("video"); snapSay(`🎬 ${secs}びょうの どうがを 📔 ルミテリアの アルバムに いれたよ`); } catch (e) { snapSay("😢 アルバムに いれられなかったよ（たんまつの あきが ないかも）"); } };
   mr.start(500);
-  recCtl = { t0, stop:() => { if (mr.state !== "inactive") mr.stop(); }, iv:setInterval(() => { recBtn(); if (Date.now() - t0 > 60000) recCtl?.stop(); }, 250) };
-  recBtn(); toast("🔴 ろくが スタート！ もういちど おすと とまるよ（60びょうまで）");
+  recCtl = { t0, title, stop:() => { if (mr.state !== "inactive") mr.stop(); }, iv:setInterval(() => { recBtn(); if (Date.now() - t0 > 60000) recCtl?.stop(); }, 250) };
+  recBtn(); snapSay("🔴 ろくが スタート！ もういちど おすと とまるよ（60びょうまで）");
 }
 function openAlbum(back) {
   if (!window.LumiAlbum) return toast("📔 アルバムが ひらけなかったよ");
