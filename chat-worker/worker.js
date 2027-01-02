@@ -6,6 +6,7 @@ const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const MAX_VIDEO = 10000000, CHUNK = 1000000, KEEP_VIDEOS = 8, VIDEO_RE = /^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$/;   // 🎬 どうが（60びょう くらいまで。おおきいのは CHUNK ずつ わけて しまう。へや ごとに あたらしい KEEP_VIDEOS こ だけ のこす）
+const AI_OFF = true;   // ✨ AIに たのむを みんな とめる。また つかう ときは false に する
 const WISH_DAY = 5, WISH_DAY_AUTHOR = 30;   // ✨ AI MOD：1にちに たのめる かいすう
 const MAX_SDP = 16000, RING_MS = 30000, SEEN_MS = 25000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん（30びょう）・「いま ひらいている」と みなす じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -39,6 +40,7 @@ export default {
 
 // ✨ AI MOD：かぎを たしかめて、きょうの かいすうを へらしてから Claude に たのむ。しっぱいしたら かいすうを もどす
 async function wish(j, env, stub) {
+  if (AI_OFF) return { ok: false, err: "✨ AIに たのむは いま おやすみ ちゅうだよ" };   // さくしゃが とめた（2027-01-02）
   const text = String(j.text ?? "").replace(/[<>]/g, "").trim().slice(0, WISH_MAX);
   if (!text) return { ok: false, err: "ほしい ものを かいてね" };
   if (!env.ANTHROPIC_API_KEY) return { ok: false, err: "✨ AI MODは いま じゅんびちゅうだよ。もうすこし まってね" };
