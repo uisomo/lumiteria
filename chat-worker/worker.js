@@ -1,13 +1,11 @@
 // ルミテリア 💬 チャット（Cloudflare Worker + Durable Object）
 // serve.py の chat_op と おなじ うごき。ちがいは「ばんごう ごとの かぎ（key）」で なりすましを ふせぐ ところ
-import { makeMod, WISH_MAX } from "./aimod.js";
+
 const NO_RE = /^LM-\d{4}(-\d{4}){1,2}$/;
 const MAX_MSGS = 300;
 const MAX_PHOTO = 400000, KEEP_PHOTOS = 40;   // 📷 1まいの おおきさ（もじすう）・へや ごとに のこす まいすう
 const PHOTO_RE = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const MAX_VIDEO = 10000000, CHUNK = 1000000, KEEP_VIDEOS = 8, VIDEO_RE = /^data:video\/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$/;   // 🎬 どうが（60びょう くらいまで。おおきいのは CHUNK ずつ わけて しまう。へや ごとに あたらしい KEEP_VIDEOS こ だけ のこす）
-const AI_OFF = true;   // ✨ AIに たのむを みんな とめる。また つかう ときは false に する
-const WISH_DAY = 5, WISH_DAY_AUTHOR = 30;   // ✨ AI MOD：1にちに たのめる かいすう
 const MAX_SDP = 16000, RING_MS = 30000, SEEN_MS = 25000;   // 📞 つうわ：つなぐ ための じょうほうの おおきさ・よびだしの じかん（30びょう）・「いま ひらいている」と みなす じかん
 const ORIGINS = [/^https:\/\/uisomo\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
@@ -31,25 +29,10 @@ export default {
       if (op !== "photo" && !(op === "call" && body.length <= MAX_SDP + 2000)) return new Response('{"ok":false}', { status: 400, headers: h });
     }
     const stub = env.CHAT.get(env.CHAT.idFromName("lumiteria"));
-    if (body.length < 2000 && body.includes('"wish"')) { let j = null; try { j = JSON.parse(body); } catch {}
-      if (j?.op === "wish") return new Response(JSON.stringify(await wish(j, env, stub)), { headers: { ...h, "Content-Type": "application/json; charset=utf-8" } }); }
     const r = await stub.fetch("https://chat/", { method: "POST", body });
     return new Response(r.body, { status: r.status, headers: { ...h, "Content-Type": "application/json; charset=utf-8" } });
   },
 };
-
-// ✨ AI MOD：かぎを たしかめて、きょうの かいすうを へらしてから Claude に たのむ。しっぱいしたら かいすうを もどす
-async function wish(j, env, stub) {
-  if (AI_OFF) return { ok: false, err: "✨ AIに たのむは いま おやすみ ちゅうだよ" };   // さくしゃが とめた（2027-01-02）
-  const text = String(j.text ?? "").replace(/[<>]/g, "").trim().slice(0, WISH_MAX);
-  if (!text) return { ok: false, err: "ほしい ものを かいてね" };
-  if (!env.ANTHROPIC_API_KEY) return { ok: false, err: "✨ AI MODは いま じゅんびちゅうだよ。もうすこし まってね" };
-  const call = op => stub.fetch("https://chat/internal", { method: "POST", body: JSON.stringify({ op, me: j.me, key: j.key }) }).then(r => r.json());
-  const a = await call("wish"); if (!a.ok) return a;
-  const [ok, out, back] = await makeMod(env, text);
-  if (back) await call("wishback").catch(() => {});
-  return ok ? { ok: true, mod: out, left: a.left } : { ok: false, err: out, left: back ? a.left + 1 : a.left };
-}
 
 // 👫 いっしょに あそぶ：/play?me=&key=&host=&mode=world|surv を WebSocket に。ほんにんと、ホストの ともだち だけが はいれる
 async function play(req, env, url) {
@@ -131,15 +114,6 @@ export class Chat {
     const c = this.c;
     if (j.op === "auth") { const u = c.users[j.me]; if (!u || !u.key || u.key !== String(j.key || "") || c.banned?.[j.me]) return { ok: false };
       return { ok: true, nick: u.nick || "", icon: u.icon || "🙂", friends: c.friends.filter(p => p.split("|").includes(j.me)).map(p => p.split("|").find(x => x !== j.me) || j.me) }; }
-    if (j.op === "wish" || j.op === "wishback") {   // ✨ AI MOD の かいすう（にほんの ひづけで かぞえる）
-      const u = c.users[j.me]; if (!NO_RE.test(String(j.me || "")) || !u || !u.key || u.key !== String(j.key || "")) return { ok: false, err: "👤 さきに 💬チャットを いちど ひらいてね（ばんごうの とうろくが いるよ）" };
-      if (c.banned?.[j.me]) return { ok: false, err: "🚫 さくしゃに とめられているので つかえないよ" };
-      const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), w = u.wish?.day === day ? u.wish : (u.wish = { day, n: 0 });
-      const max = j.me === this.author ? WISH_DAY_AUTHOR : WISH_DAY;
-      if (j.op === "wishback") { w.n = Math.max(0, w.n - 1); await this.save(); return { ok: true }; }
-      if (w.n >= max) return { ok: false, err: `きょうは もう ${max}かい たのんだよ。また あした たのんでね`, left: 0 };
-      w.n++; await this.save(); return { ok: true, left: max - w.n };
-    }
     if (j.op === "live") { c.live ||= {}; const L = c.live[j.host] ||= {}; if (j.on) L[j.mode] = Date.now(); else delete L[j.mode]; if (!Object.keys(L).length) delete c.live[j.host]; await this.save(); return { ok: true }; }
     return { ok: false };
   }

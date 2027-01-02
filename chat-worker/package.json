@@ -1,8 +1,5 @@
 {
   "name": "lumiteria-chat",
   "private": true,
-  "type": "module",
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
-  }
+  "type": "module"
 }
